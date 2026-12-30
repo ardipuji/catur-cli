@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.4.21] - 2026-12-30
+
+### Features
+
+- Added a bilingual UI setting with English as the default and Indonesian as an option. The language can be changed from the bottom-right menu next to `?`, with the `L` shortcut, or through the language button on narrow layouts. The choice is saved in `~/.catur-cli/config.json`.
+- Translated user-facing screens, gameplay messages, online room flows, game review, CLI help/status output, and update popups for both languages.
+
+### Fixes
+
+- Fixed the in-app updater getting stuck on an older version because of a stale pip HTTP cache. The updater now installs with `--no-cache-dir` and verifies the installed version after pip finishes.
+- Improved Firebase Rules/access-denied error detection so cloud sync reports the correct message in both languages.
+
 ## [2.4.20] - 2026-12-30
 
 ### Fixes

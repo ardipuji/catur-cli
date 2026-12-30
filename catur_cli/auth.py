@@ -17,6 +17,7 @@ except Exception:
     keyring = None
 
 from . import config
+from .i18n import tr
 
 _LOCK = threading.Lock()
 _REFRESH_TOKEN = None
@@ -98,7 +99,8 @@ def api_key_tersedia():
 def _signup_anonim():
     key = config.muat_api_key_firebase()
     if not key or requests is None:
-        raise RuntimeError("API key Firebase belum diatur.")
+        raise RuntimeError(tr("Firebase API key is not configured.",
+                              "API key Firebase belum diatur."))
     url = "https://identitytoolkit.googleapis.com/v1/accounts:signUp"
     respons = requests.post(url, params={"key": key},
                             json={"returnSecureToken": True}, timeout=15)
@@ -113,7 +115,8 @@ def _signup_anonim():
 def _refresh_id_token(refresh_token):
     key = config.muat_api_key_firebase()
     if not key or requests is None:
-        raise RuntimeError("API key Firebase belum diatur.")
+        raise RuntimeError(tr("Firebase API key is not configured.",
+                              "API key Firebase belum diatur."))
     url = "https://securetoken.googleapis.com/v1/token"
     respons = requests.post(url, params={"key": key},
                             data={"grant_type": "refresh_token",

@@ -17,6 +17,8 @@ from .tui import (
     tema_aktif, terjemahkan_input, tulis_frame,
 )
 
+from .i18n import nama_bidak, tr
+
 from . import opening as opening_mod
 
 from . import engine
@@ -62,12 +64,15 @@ class Sesi:
         self._info_buku = None
         self._ml_tercatat = False
         if mode == 'online':
-            warna = "PUTIH" if self.warna_kamu == 'putih' else "HITAM"
-            self.status = (f"Room {kode_room} — kamu {warna}. Menunggu langkah.", 'info')
+            warna = tr("WHITE", "PUTIH") if self.warna_kamu == 'putih' else tr("BLACK", "HITAM")
+            self.status = (tr(f"Room {kode_room} — you are {warna}. Waiting for moves.",
+                              f"Room {kode_room} — kamu {warna}. Menunggu langkah."), 'info')
         elif self.warna_kamu == 'putih':
-            self.status = ("Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah.", 'info')
+            self.status = (tr("Your turn (WHITE). Click one of your pieces to see its moves.",
+                              "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah."), 'info')
         else:
-            self.status = ("Kamu HITAM — bot PUTIH melangkah lebih dulu.", 'info')
+            self.status = (tr("You are BLACK — the WHITE bot moves first.",
+                              "Kamu HITAM — bot PUTIH melangkah lebih dulu."), 'info')
         self.status_sebelum = self.status
 
     def set(self, teks, tipe='info'):
@@ -117,11 +122,11 @@ def baris_waktu(sesi):
             warna_fg = EMAS
         else:
             warna_fg = TEKS_REDUP
-        awalan = "P" if warna == 'putih' else "H"
+        awalan = tr("W", "P") if warna == 'putih' else tr("B", "H")
         gaya = BOLD if aktif else ""
         return f"{gaya}{fg(warna_fg)}{awalan} {format_detik(nilai)}{NOBOLD}{RESET}"
 
-    return (f" {fg(TEKS_REDUP)}Waktu     {RESET}"
+    return (f" {fg(TEKS_REDUP)}{tr('Time      ', 'Waktu     ')}{RESET}"
             f"{satu('putih', p)}  {fg(TEKS_REDUP)}·  {RESET}{satu('hitam', h)}")
 
 def chip_giliran(putih):
@@ -141,7 +146,7 @@ def baris_riwayat(sesi, jumlah):
         return []
     r = sesi.riwayat
     if not r:
-        return [f" {fg(TEKS_REDUP)}(belum ada langkah){RESET}"] + [""] * (jumlah - 1)
+        return [f" {fg(TEKS_REDUP)}{tr('(no moves yet)', '(belum ada langkah)')}{RESET}"] + [""] * (jumlah - 1)
     terakhir = len(r) - 1
     out = []
     for i in range(0, len(r), 2):
@@ -157,16 +162,18 @@ def baris_riwayat(sesi, jumlah):
 def _baris_tangkapan(sesi):
     selisih = nilai_material_papan()
     if sesi.mode == 'online':
-        return (baris_tangkap("Putih", sesi.tangkap_hitam, PUTIH_FG, selisih),
-                baris_tangkap("Hitam", sesi.tangkap_putih, HITAM_FG, -selisih))
+        return (baris_tangkap(tr("White", "Putih"), sesi.tangkap_hitam, PUTIH_FG, selisih),
+                baris_tangkap(tr("Black", "Hitam"), sesi.tangkap_putih, HITAM_FG, -selisih))
     if sesi.warna_kamu == 'putih':
-        return (baris_tangkap("Kamu", sesi.tangkap_hitam, PUTIH_FG, selisih),
+        return (baris_tangkap(tr("You", "Kamu"), sesi.tangkap_hitam, PUTIH_FG, selisih),
                 baris_tangkap("Bot", sesi.tangkap_putih, HITAM_FG, -selisih))
 
-    return (baris_tangkap("Kamu", sesi.tangkap_putih, HITAM_FG, -selisih),
+    return (baris_tangkap(tr("You", "Kamu"), sesi.tangkap_putih, HITAM_FG, -selisih),
             baris_tangkap("Bot", sesi.tangkap_hitam, PUTIH_FG, selisih))
 
-PILIHAN_PROMOSI = [('Q', 'Menteri'), ('R', 'Benteng'), ('B', 'Gajah'), ('N', 'Kuda')]
+def pilihan_promosi():
+    return [('Q', nama_bidak('q')), ('R', nama_bidak('r')),
+            ('B', nama_bidak('b')), ('N', nama_bidak('n'))]
 
 def bangun_dialog_promosi(putih=True):
     assert tui.LAYOUT is not None
@@ -176,16 +183,17 @@ def bangun_dialog_promosi(putih=True):
     warna_bidak = PUTIH_FG if putih else HITAM_FG
     dasar = bg(dlg_bg) + fg(AKSEN)
 
+    pilihan = pilihan_promosi()
     if L.cw < 5 or L.ch < 2:
         lebar, tinggi = 22, 6
         x0 = max(1, L.bx + (8 * L.cw - lebar) // 2)
         y0 = max(1, L.by + (8 * L.ch - tinggi) // 2)
-        judul_t = " PROMOSI "
+        judul_t = tr(" PROMOTION ", " PROMOSI ")
         n = max(0, lebar - 3 - len(judul_t))
         dalam = lebar - 2
         baris = [f"{dasar}╭─{BOLD}{judul_t}{NOBOLD}{'─' * n}╮{RESET}"]
         hitbox = []
-        for i, (kode, nama) in enumerate(PILIHAN_PROMOSI):
+        for i, (kode, nama) in enumerate(pilihan):
             teks = f" [{kode}] {nama}"
             baris.append(f"{dasar}│{bg(btn_bg)}{BOLD}{fg(PUTIH_FG)}"
                          f"{isi_ke(teks, dalam)}{NOBOLD}{dasar}│{RESET}")
@@ -199,12 +207,12 @@ def bangun_dialog_promosi(putih=True):
     x0 = L.bx + (8 * L.cw - lebar) // 2
     y0 = L.by + (8 * L.ch - tinggi) // 2
 
-    judul_t = " PROMOSI PION "
+    judul_t = tr(" PAWN PROMOTION ", " PROMOSI PION ")
     baris = [f"{dasar}╭─{BOLD}{judul_t}{NOBOLD}{'─' * (35 - 1 - len(judul_t))}╮"]
     hitbox = []
 
     def tombol(i, sub):
-        kode, nama = PILIHAN_PROMOSI[i]
+        kode, nama = pilihan[i]
         if sub == 1:
             kode_tampil = kode if putih else kode.lower()
             glyph_t = f"{fg(PUTIH_FG)}{glyph(kode_tampil)}"
@@ -221,11 +229,13 @@ def bangun_dialog_promosi(putih=True):
             t1, t2 = tombol(i1, sub), tombol(i2, sub)
             baris.append(f"{dasar}│{bg(dlg_bg)} {t1}{bg(dlg_bg)} {t2}{bg(dlg_bg)} {dasar}│")
         y_awal = y0 + len(baris) - 3
-        hitbox.append((PILIHAN_PROMOSI[i1][0], x0 + 2, x0 + 17, y_awal, y_awal + 2))
-        hitbox.append((PILIHAN_PROMOSI[i2][0], x0 + 19, x0 + 34, y_awal, y_awal + 2))
+        hitbox.append((pilihan[i1][0], x0 + 2, x0 + 17, y_awal, y_awal + 2))
+        hitbox.append((pilihan[i2][0], x0 + 19, x0 + 34, y_awal, y_awal + 2))
         if pasangan == 0:
             baris.append(f"{dasar}│{' ' * 35}│")
-    baris.append(f"{dasar}│{fg(TEKS_REDUP)}{' Tekan huruf atau klik · Esc batal':<35}{dasar}│")
+    hint_promosi = tr(' Press a letter or click · Esc to cancel',
+                      ' Tekan huruf atau klik · Esc batal')
+    baris.append(f"{dasar}│{fg(TEKS_REDUP)}{hint_promosi:<35}{dasar}│")
     baris.append(f"{dasar}╰{'─' * 35}╯")
 
     overlay = [(y0 + i, x0, ln) for i, ln in enumerate(baris)]
@@ -280,10 +290,12 @@ def lakukan_langkah_pemain(sesi, asal, tujuan):
     promosi = 'Q'
     perlu_promosi = (bidak == 'P' and r2 == 0) or (bidak == 'p' and r2 == 7)
     if perlu_promosi:
-        sesi.set("Pion mencapai ujung papan — pilih bidak promosi!", 'warn')
+        sesi.set(tr("Pawn reached the end of the board — choose a promotion piece!",
+                    "Pion mencapai ujung papan — pilih bidak promosi!"), 'warn')
         promosi = minta_promosi(sesi, putih=(bidak == 'P'))
         if promosi is None:
-            sesi.set("Promosi dibatalkan. Pilih langkahmu lagi.", 'info')
+            sesi.set(tr("Promotion cancelled. Choose your move again.",
+                        "Promosi dibatalkan. Pilih langkahmu lagi."), 'info')
             return
 
     if sesi.mode == 'online':
@@ -311,10 +323,12 @@ def lakukan_langkah_pemain(sesi, asal, tujuan):
         if lawan_skak:
             sesi.riwayat[-1] += '#'
             sesi.pemenang = sesi.warna_kamu
-            sesi.set(f"SKAKMAT! Selamat, kamu mengalahkan Bot {sesi.nama_level}!", 'ok')
+            sesi.set(tr(f"CHECKMATE! Congratulations, you defeated the {sesi.nama_level} Bot!",
+                        f"SKAKMAT! Selamat, kamu mengalahkan Bot {sesi.nama_level}!"), 'ok')
         else:
             sesi.pemenang = None
-            sesi.set("REMIS (stalemate) — bot tidak punya langkah sah.", 'warn')
+            sesi.set(tr("DRAW (stalemate) — the bot has no legal moves.",
+                        "REMIS (stalemate) — bot tidak punya langkah sah."), 'warn')
         return
 
     if lawan_skak:
@@ -328,7 +342,8 @@ def giliran_bot(sesi):
     warna_bot = _warna_bot(sesi)
     putih_bot = (warna_bot == 'putih')
     sesi.giliran = warna_bot
-    sesi.set(f"Bot ({sesi.nama_level} · {sesi.gaya_bot}) sedang berpikir...", 'bot')
+    sesi.set(tr(f"Bot ({sesi.nama_level} · {sesi.gaya_bot}) is thinking...",
+                f"Bot ({sesi.nama_level} · {sesi.gaya_bot}) sedang berpikir..."), 'bot')
     render(sesi)
 
     sesi._info_buku = None
@@ -346,10 +361,12 @@ def giliran_bot(sesi):
         sesi.giliran = 'selesai'
         if sedang_skak(putih_bot):
             sesi.pemenang = sesi.warna_kamu
-            sesi.set(f"SKAKMAT! Bot ({sesi.nama_level}) tidak punya langkah sah — kamu menang!", 'ok')
+            sesi.set(tr(f"CHECKMATE! Bot ({sesi.nama_level}) has no legal moves — you win!",
+                        f"SKAKMAT! Bot ({sesi.nama_level}) tidak punya langkah sah — kamu menang!"), 'ok')
         else:
             sesi.pemenang = None
-            sesi.set("REMIS (stalemate) — bot tidak punya langkah sah.", 'warn')
+            sesi.set(tr("DRAW (stalemate) — the bot has no legal moves.",
+                        "REMIS (stalemate) — bot tidak punya langkah sah."), 'warn')
         return
 
     br1, bc1, br2, bc2 = langkah
@@ -359,8 +376,10 @@ def giliran_bot(sesi):
     pemain_ada_langkah = bool(dapatkan_semua_langkah_sah(pemain_putih))
     pemain_skak = sedang_skak(pemain_putih)
     sesi.skak_pos = hitung_skak_pos()
-    info_makan = f" (memakan {glyph(tangkap)})" if tangkap != '.' else ""
-    awalan_buku = (f"Bot membuka {info_buku}: " if info_buku else "Bot melangkah ")
+    info_makan = (tr(f" (captured {glyph(tangkap)})", f" (memakan {glyph(tangkap)})")
+                  if tangkap != '.' else "")
+    awalan_buku = ((tr(f"Bot plays {info_buku}: ", f"Bot membuka {info_buku}: ")
+                    if info_buku else tr("Bot plays ", "Bot melangkah ")))
 
     if not pemain_ada_langkah:
         sesi.selesai = True
@@ -368,17 +387,21 @@ def giliran_bot(sesi):
         if pemain_skak:
             sesi.riwayat[-1] += '#'
             sesi.pemenang = warna_bot
-            sesi.set(f"SKAKMAT! Bot ({sesi.nama_level}) menang dengan {notasi}.", 'bad')
+            sesi.set(tr(f"CHECKMATE! Bot ({sesi.nama_level}) wins with {notasi}.",
+                        f"SKAKMAT! Bot ({sesi.nama_level}) menang dengan {notasi}."), 'bad')
         else:
             sesi.pemenang = None
-            sesi.set("REMIS (stalemate) — kamu tidak punya langkah sah.", 'warn')
+            sesi.set(tr("DRAW (stalemate) — you have no legal moves.",
+                        "REMIS (stalemate) — kamu tidak punya langkah sah."), 'warn')
         return
 
     if pemain_skak:
         sesi.riwayat[-1] += '+'
-        sesi.set(f"{awalan_buku}{notasi}{info_makan} — SKAK! Lindungi rajamu.", 'warn')
+        sesi.set(tr(f"{awalan_buku}{notasi}{info_makan} — CHECK! Protect your king.",
+                    f"{awalan_buku}{notasi}{info_makan} — SKAK! Lindungi rajamu."), 'warn')
     else:
-        sesi.set(f"{awalan_buku}{notasi}{info_makan}. Giliranmu!", 'info')
+        sesi.set(tr(f"{awalan_buku}{notasi}{info_makan}. Your turn!",
+                    f"{awalan_buku}{notasi}{info_makan}. Giliranmu!"), 'info')
 
 def buat_snapshot_riwayat(riwayat):
     cadangan = simpan_state()
@@ -426,10 +449,11 @@ def klik_kotak(sesi, r, c):
     if sesi.selesai:
         return
     if sesi.mode == 'online' and sesi.giliran != sesi.warna_kamu:
-        sesi.set("Bukan giliranmu — tunggu langkah lawan.", 'warn')
+        sesi.set(tr("It is not your turn — wait for your opponent's move.",
+                    "Bukan giliranmu — tunggu langkah lawan."), 'warn')
         return
     if sesi.mode == 'bot' and sesi.giliran != sesi.warna_kamu:
-        sesi.set("Tunggu bot melangkah dulu.", 'warn')
+        sesi.set(tr("Wait for the bot to move.", "Tunggu bot melangkah dulu."), 'warn')
         return
 
     putih_kamu = (sesi.warna_kamu == 'putih')
@@ -444,25 +468,29 @@ def klik_kotak(sesi, r, c):
         if sesi.terpilih == pos:
             sesi.terpilih = None
             sesi.langkah_valid = set()
-            sesi.set("Pilihan dibatalkan. Klik bidakmu untuk melangkah.", 'info')
+            sesi.set(tr("Selection cancelled. Click one of your pieces to move.",
+                        "Pilihan dibatalkan. Klik bidakmu untuk melangkah."), 'info')
         else:
             sesi.terpilih = pos
             sesi.langkah_valid = set(dapatkan_langkah_bidak(r, c, putih_kamu))
-            nama = NAMA_BIDAK[b.lower()]
+            nama = nama_bidak(b.lower())
             asal = nama_kotak(r, c)
             if sesi.langkah_valid:
-                sesi.set(f"Memilih {nama} ({asal}) — {len(sesi.langkah_valid)} langkah tersedia.", 'info')
+                sesi.set(tr(f"Selected {nama} ({asal}) — {len(sesi.langkah_valid)} moves available.",
+                            f"Memilih {nama} ({asal}) — {len(sesi.langkah_valid)} langkah tersedia."), 'info')
             else:
-                sesi.set(f"{nama} ({asal}) tidak punya langkah sah. Coba bidak lain.", 'warn')
+                sesi.set(tr(f"{nama} ({asal}) has no legal moves. Try another piece.",
+                            f"{nama} ({asal}) tidak punya langkah sah. Coba bidak lain."), 'warn')
     else:
         sesi.terpilih = None
         sesi.langkah_valid = set()
-        warna = "PUTIH" if putih_kamu else "HITAM"
-        sesi.set(f"Klik salah satu bidak {warna} milikmu untuk memilih.", 'info')
+        warna = tr("WHITE", "PUTIH") if putih_kamu else tr("BLACK", "HITAM")
+        sesi.set(tr(f"Click one of your {warna} pieces to select it.",
+                    f"Klik salah satu bidak {warna} milikmu untuk memilih."), 'info')
 
 def batalkan_langkah(sesi):
     if not sesi.undo:
-        sesi.set("Belum ada langkah yang bisa di-undo.", 'warn')
+        sesi.set(tr("No moves to undo yet.", "Belum ada langkah yang bisa di-undo."), 'warn')
         return
     s = sesi.undo.pop()
     pulihkan_state(s['state'])
@@ -476,15 +504,18 @@ def batalkan_langkah(sesi):
     sesi.pemenang = None
     sesi.giliran = sesi.warna_kamu
     sesi.skak_pos = hitung_skak_pos()
-    sesi.set("Langkah terakhir dibatalkan. Giliranmu lagi.", 'info')
+    sesi.set(tr("Last move undone. It is your turn again.",
+                "Langkah terakhir dibatalkan. Giliranmu lagi."), 'info')
 
 def perlu_konfirmasi(sesi, tombol, pesan):
     if sesi.riwayat and not sesi.selesai and sesi.tertunda != tombol:
         sesi.status_sebelum = sesi.status
         sesi.tertunda = tombol
-        petunjuk = {'m': "tombol MENU", 'r': "[R] / tombol Ulang",
+        petunjuk = {'m': tr("the MENU button", "tombol MENU"),
+                    'r': tr("[R] / Restart button", "[R] / tombol Ulang"),
                     'q': "[Q]"}.get(tombol, f"[{tombol.upper()}]")
-        sesi.set(f"{pesan} Tekan {petunjuk} sekali lagi untuk konfirmasi.", 'warn')
+        sesi.set(tr(f"{pesan} Press {petunjuk} again to confirm.",
+                    f"{pesan} Tekan {petunjuk} sekali lagi untuk konfirmasi."), 'warn')
         return False
     return True
 
@@ -503,9 +534,11 @@ def mainkan(level, warna_kamu='putih'):
         return s
 
     if warna_kamu == 'putih':
-        pesan_awal = "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah."
+        pesan_awal = tr("Your turn (WHITE). Click one of your pieces to see its moves.",
+                        "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah.")
     else:
-        pesan_awal = "Kamu HITAM — bot PUTIH melangkah lebih dulu."
+        pesan_awal = tr("You are BLACK — the WHITE bot moves first.",
+                        "Kamu HITAM — bot PUTIH melangkah lebih dulu.")
     sesi = mulai_sesi(pesan_awal)
 
     while True:
@@ -534,13 +567,15 @@ def mainkan(level, warna_kamu='putih'):
                     _ml_catat_permainan(sesi)
                 return 'keluar'
             elif nilai == 'q':
-                if perlu_konfirmasi(sesi, 'q', "Permainan sedang berjalan."):
+                if perlu_konfirmasi(sesi, 'q', tr("The game is still in progress.",
+                                                   "Permainan sedang berjalan.")):
                     if not sesi.selesai and sesi.riwayat:
                         sesi.pemenang = _warna_bot(sesi)
                         _ml_catat_permainan(sesi)
                     return 'keluar'
             elif nilai == 'm':
-                if perlu_konfirmasi(sesi, 'm', "Kembali ke menu akan menghentikan permainan."):
+                if perlu_konfirmasi(sesi, 'm', tr("Going back to the menu will end the game.",
+                                                   "Kembali ke menu akan menghentikan permainan.")):
                     if not sesi.selesai and sesi.riwayat:
                         sesi.pemenang = _warna_bot(sesi)
                         _ml_catat_permainan(sesi)
@@ -550,17 +585,23 @@ def mainkan(level, warna_kamu='putih'):
                     if sesi.riwayat:
                         mainkan_ulasan(sesi)
                     else:
-                        sesi.set("Belum ada langkah yang bisa diulas.", 'warn')
-                elif perlu_konfirmasi(sesi, 'r', "Permainan akan diulang dari awal."):
+                        sesi.set(tr("No moves to review yet.",
+                                    "Belum ada langkah yang bisa diulas."), 'warn')
+                elif perlu_konfirmasi(sesi, 'r', tr("The game will restart from the beginning.",
+                                                     "Permainan akan diulang dari awal.")):
                     if sesi.riwayat:
                         sesi.pemenang = _warna_bot(sesi)
                         _ml_catat_permainan(sesi)
-                    pesan = ("Permainan diulang! Giliranmu (PUTIH)." if warna_kamu == 'putih'
-                             else "Permainan diulang! Kamu HITAM — bot PUTIH melangkah lebih dulu.")
+                    pesan = (tr("Game restarted! Your turn (WHITE).",
+                                "Permainan diulang! Giliranmu (PUTIH).") if warna_kamu == 'putih'
+                             else tr("Game restarted! You are BLACK — the WHITE bot moves first.",
+                                     "Permainan diulang! Kamu HITAM — bot PUTIH melangkah lebih dulu."))
                     sesi = mulai_sesi(pesan)
             elif nilai == 'n' and sesi.selesai:
-                pesan = ("Permainan baru! Giliranmu (PUTIH)." if warna_kamu == 'putih'
-                         else "Permainan baru! Kamu HITAM — bot PUTIH melangkah lebih dulu.")
+                pesan = (tr("New game! Your turn (WHITE).",
+                            "Permainan baru! Giliranmu (PUTIH).") if warna_kamu == 'putih'
+                         else tr("New game! You are BLACK — the WHITE bot moves first.",
+                                 "Permainan baru! Kamu HITAM — bot PUTIH melangkah lebih dulu."))
                 sesi = mulai_sesi(pesan)
             elif nilai == 'u':
                 batalkan_langkah(sesi)
@@ -570,7 +611,7 @@ def mainkan(level, warna_kamu='putih'):
                 if sesi.terpilih is not None:
                     sesi.terpilih = None
                     sesi.langkah_valid = set()
-                    sesi.set("Pilihan dibatalkan.", 'info')
+                    sesi.set(tr("Selection cancelled.", "Pilihan dibatalkan."), 'info')
             elif nilai in ARAH:
                 sesi.pakai_kursor = True
                 dr, dc = ARAH[nilai]
@@ -583,7 +624,8 @@ def mainkan(level, warna_kamu='putih'):
         elif tipe == 'MOUSE' and tui.LAYOUT is not None:
             mx, my = nilai
             if aksi_tombol == 'menu':
-                if perlu_konfirmasi(sesi, 'm', "Kembali ke menu akan menghentikan permainan."):
+                if perlu_konfirmasi(sesi, 'm', tr("Going back to the menu will end the game.",
+                                                   "Kembali ke menu akan menghentikan permainan.")):
                     if not sesi.selesai and sesi.riwayat:
                         sesi.pemenang = _warna_bot(sesi)
                         _ml_catat_permainan(sesi)
@@ -593,7 +635,8 @@ def mainkan(level, warna_kamu='putih'):
                 if sesi.selesai and sesi.riwayat:
                     mainkan_ulasan(sesi)
                 else:
-                    sesi.set("Ulasan tersedia setelah permainan selesai.", 'warn')
+                    sesi.set(tr("Review is available after the game ends.",
+                                "Ulasan tersedia setelah permainan selesai."), 'warn')
                 continue
             c_t = (mx - tui.LAYOUT.bx) // tui.LAYOUT.cw
             r_t = (my - tui.LAYOUT.by) // tui.LAYOUT.ch
@@ -605,17 +648,17 @@ def mainkan(level, warna_kamu='putih'):
 
 def _baris_info_permainan(sesi):
     if sesi.mode == 'online':
-        l_bot = (f" {fg(TEKS_REDUP)}Room      {RESET}{BOLD}{fg(EMAS)}{sesi.kode_room}{RESET}"
+        l_bot = (f" {fg(TEKS_REDUP)}{tr('Room      ', 'Room      ')}{RESET}{BOLD}{fg(EMAS)}{sesi.kode_room}{RESET}"
                  f"{fg(TEKS_REDUP)} · {potong(sesi.nama_lawan, 10)}{RESET}")
         if sesi.selesai:
-            l_giliran = f" {fg(TEKS_REDUP)}Giliran   {RESET}{BOLD}{fg(TEKS)}SELESAI{RESET}"
+            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
         elif sesi.giliran == sesi.warna_kamu:
-            l_giliran = (f" {fg(TEKS_REDUP)}Giliran   {RESET}{chip_giliran(sesi.warna_kamu == 'putih')}"
-                         f" {fg(TEKS)}{sesi.warna_kamu.upper()} · kamu{RESET}")
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{chip_giliran(sesi.warna_kamu == 'putih')}"
+                         f" {fg(TEKS)}{sesi.warna_kamu.upper()} · {tr('you', 'kamu')}{RESET}")
         else:
             lawan = 'hitam' if sesi.warna_kamu == 'putih' else 'putih'
-            l_giliran = (f" {fg(TEKS_REDUP)}Giliran   {RESET}{chip_giliran(lawan == 'putih')}"
-                         f" {fg(TEKS)}{lawan.upper()} · lawan{RESET}")
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{chip_giliran(lawan == 'putih')}"
+                         f" {fg(TEKS)}{lawan.upper()} · {tr('opponent', 'lawan')}{RESET}")
     else:
         gaya = getattr(sesi, 'gaya_bot', None) or opening_mod.nama_gaya(sesi.level)
         buka = getattr(sesi, 'pembukaan_bot', None)
@@ -624,19 +667,19 @@ def _baris_info_permainan(sesi):
                  f"{fg(TEKS_REDUP)} · {gaya}"
                  + (f" · {potong(buka, 14)}" if buka else "") + f"{RESET}")
         if sesi.selesai:
-            l_giliran = f" {fg(TEKS_REDUP)}Giliran   {RESET}{BOLD}{fg(TEKS)}SELESAI{RESET}"
+            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
         elif sesi.giliran == warna_bot:
-            l_giliran = (f" {fg(TEKS_REDUP)}Giliran   {RESET}"
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}"
                          f"{chip_giliran(warna_bot == 'putih')}"
                          f" {fg(TEKS)}{warna_bot.upper()} · bot{RESET}")
         else:
-            l_giliran = (f" {fg(TEKS_REDUP)}Giliran   {RESET}"
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}"
                          f"{chip_giliran(sesi.warna_kamu == 'putih')}"
-                         f" {fg(TEKS)}{sesi.warna_kamu.upper()} · kamu{RESET}")
+                         f" {fg(TEKS)}{sesi.warna_kamu.upper()} · {tr('you', 'kamu')}{RESET}")
     if sesi.mode == 'online' and sesi.batas_menit:
         l_langkah = baris_waktu(sesi)
     else:
-        l_langkah = (f" {fg(TEKS_REDUP)}Langkah   {RESET}{BOLD}{fg(TEKS)}"
+        l_langkah = (f" {fg(TEKS_REDUP)}{tr('Move      ', 'Langkah   ')}{RESET}{BOLD}{fg(TEKS)}"
                      f"{(len(sesi.riwayat) + 1) // 2}{RESET}")
     return l_bot, l_giliran, l_langkah
 
@@ -648,7 +691,7 @@ def bar_pemain(sesi, putih, lebar, kanan=None, nama_lawan=None):
     aktif = (not sesi.selesai) and sesi.giliran == ('putih' if putih else 'hitam')
     kamu = (sesi.warna_kamu == 'putih') == putih
     if kamu:
-        nama = "Kamu"
+        nama = tr("You", "Kamu")
     elif nama_lawan:
         nama = nama_lawan
     elif sesi.mode == 'online':
@@ -667,7 +710,7 @@ def bar_pemain(sesi, putih, lebar, kanan=None, nama_lawan=None):
             warna_jam = EMAS if aktif else TEKS_REDUP
         teks_kanan = f"{BOLD}{fg(warna_jam)}{format_detik(nilai)}{NOBOLD}"
     elif aktif:
-        teks_kanan = f"{BOLD}{fg(AKSEN)}giliran{NOBOLD}"
+        teks_kanan = f"{BOLD}{fg(AKSEN)}{tr('turn', 'giliran')}{NOBOLD}"
     else:
         teks_kanan = ""
     lebar_kanan = panjang_terlihat(teks_kanan)
@@ -696,12 +739,14 @@ def bar_pemain(sesi, putih, lebar, kanan=None, nama_lawan=None):
 def bangun_header(sesi, kol, sub=None, kanan=None):
     if sub is None:
         if sesi.mode == 'online':
-            sub = f"Online · Room {sesi.kode_room}"
+            sub = tr(f"Online · Room {sesi.kode_room}",
+                     f"Online · Room {sesi.kode_room}")
         else:
             gaya = getattr(sesi, 'gaya_bot', None) or opening_mod.nama_gaya(sesi.level)
-            sub = f"Lawan Bot · {sesi.nama_level} · {gaya}"
+            sub = tr(f"Bot Match · {sesi.nama_level} · {gaya}",
+                     f"Lawan Bot · {sesi.nama_level} · {gaya}")
     if kanan is None:
-        kanan = (f"{fg(TEKS_REDUP)}Langkah {BOLD}{fg(TEKS)}"
+        kanan = (f"{fg(TEKS_REDUP)}{tr('Move ', 'Langkah ')}{BOLD}{fg(TEKS)}"
                  f"{(len(sesi.riwayat) + 1) // 2}{NOBOLD}{RESET}")
     kiri = f" {BOLD}{fg(AKSEN)}●{NOBOLD}{RESET} {BOLD}{fg(TEKS)}CaturCLI{NOBOLD}{RESET}"
     lebar_kanan = panjang_terlihat(kanan)
@@ -729,35 +774,42 @@ def tombol_aksi(sesi):
     daftar = []
     if sesi.selesai:
         if sesi.riwayat:
-            daftar.append(("ULASAN", 'ulasan', AKSEN))
+            daftar.append((tr("REVIEW", "ULASAN"), 'ulasan', AKSEN))
         if sesi.mode == 'bot':
-            daftar.append(("MAIN LAGI", 'baru', PANEL_BG2))
+            daftar.append((tr("PLAY AGAIN", "MAIN LAGI"), 'baru', PANEL_BG2))
         daftar.append(("MENU", 'menu', PANEL_BG2))
     else:
         daftar.append(("MENU", 'menu', PANEL_BG2))
         if sesi.mode == 'bot':
             daftar.append(("UNDO", 'undo', PANEL_BG2))
-            daftar.append(("ULANG", 'ulang', PANEL_BG2))
-    daftar.append(("TEMA", 'tema', PANEL_BG2))
+            daftar.append((tr("RESTART", "ULANG"), 'ulang', PANEL_BG2))
+    daftar.append((tr("THEME", "TEMA"), 'tema', PANEL_BG2))
     return daftar
 
 def teks_petunjuk(sesi):
     if sesi.selesai:
         if sesi.mode == 'online':
             if sesi.riwayat:
-                return "Selesai — [R] ulasan · [M] menu · [Q] keluar"
-            return "Selesai — [M] menu · [Q] keluar"
+                return tr("Finished — [R] review · [M] menu · [Q] quit",
+                          "Selesai — [R] ulasan · [M] menu · [Q] keluar")
+            return tr("Finished — [M] menu · [Q] quit",
+                      "Selesai — [M] menu · [Q] keluar")
         if sesi.riwayat:
-            return "Selesai — [R] ulasan · [N] main lagi · [M] menu"
-        return "Selesai — [N] main lagi · [M] menu · [Q] keluar"
+            return tr("Finished — [R] review · [N] play again · [M] menu",
+                      "Selesai — [R] ulasan · [N] main lagi · [M] menu")
+        return tr("Finished — [N] play again · [M] menu · [Q] quit",
+                  "Selesai — [N] main lagi · [M] menu · [Q] keluar")
     if sesi.tertunda:
-        return "Tombol lain membatalkan."
+        return tr("Any other button cancels.", "Tombol lain membatalkan.")
     if sesi.terpilih is not None:
-        return "Titik = langkah · oranye = makan · Esc batal"
+        return tr("Dots = moves · orange = capture · Esc cancels",
+                  "Titik = langkah · oranye = makan · Esc batal")
     if sesi.mode == 'online' and sesi.giliran != sesi.warna_kamu:
-        return f"Menunggu langkah {sesi.nama_lawan}..."
-    warna = "putih" if sesi.warna_kamu == 'putih' else "hitam"
-    return f"Ketuk / klik bidak {warna}mu, atau panah + Enter"
+        return tr(f"Waiting for {sesi.nama_lawan}'s move...",
+                  f"Menunggu langkah {sesi.nama_lawan}...")
+    warna = tr("white", "putih") if sesi.warna_kamu == 'putih' else tr("black", "hitam")
+    return tr(f"Tap / click your {warna} pieces, or use arrows + Enter",
+              f"Ketuk / klik bidak {warna}mu, atau panah + Enter")
 
 def kunci(k, d):
     return f"{BOLD}{fg(AKSEN)}{k}{RESET}{fg(TEKS_REDUP)} {d}{RESET}"
@@ -772,30 +824,33 @@ def bangun_panel(sesi, pw, tinggi):
     l_bot, l_giliran, l_langkah = _baris_info_permainan(sesi)
     bisa_ulasan = bool(sesi.selesai and sesi.riwayat)
     if bisa_ulasan:
-        kontrol = ["  ".join([kunci("R", "ulasan permainan")]),
-                   "  ".join([kunci("N", "main lagi")] if sesi.mode == 'bot' else []),
-                   kunci("T", "tema"),
-                   "  ".join([kunci("M", "menu"), kunci("Q", "keluar")])]
+        kontrol = ["  ".join([kunci("R", tr("game review", "ulasan permainan"))]),
+                   "  ".join([kunci("N", tr("play again", "main lagi"))] if sesi.mode == 'bot' else []),
+                   kunci("T", tr("theme", "tema")),
+                   "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
         kontrol = [k for k in kontrol if k]
     elif sesi.mode == 'online':
-        kontrol = [kunci("Klik/Enter", "pilih & jalan"), kunci("←↑↓→", "gerak kursor"),
-                   kunci("T", "tema"),
-                   "  ".join([kunci("M", "menu"), kunci("Q", "keluar")])]
+        kontrol = [kunci(tr("Click/Enter", "Klik/Enter"), tr("select & move", "pilih & jalan")),
+                   kunci("←↑↓→", tr("move cursor", "gerak kursor")),
+                   kunci("T", tr("theme", "tema")),
+                   "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
     else:
-        kontrol = [kunci("Klik/Enter", "pilih & jalan"), kunci("←↑↓→", "gerak kursor"),
-                   "  ".join([kunci("U", "undo"), kunci("R", "ulang"), kunci("T", "tema")]),
-                   "  ".join([kunci("M", "menu"), kunci("Q", "keluar")])]
+        kontrol = [kunci(tr("Click/Enter", "Klik/Enter"), tr("select & move", "pilih & jalan")),
+                   kunci("←↑↓→", tr("move cursor", "gerak kursor")),
+                   "  ".join([kunci("U", "undo"), kunci("R", tr("restart", "ulang")),
+                              kunci("T", tr("theme", "tema"))]),
+                   "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
 
-    atas = [baris(), judul("PERMAINAN"), baris(l_bot[1:]), baris(l_giliran[1:]),
+    atas = [baris(), judul(tr("GAME", "PERMAINAN")), baris(l_bot[1:]), baris(l_giliran[1:]),
             baris(l_langkah[1:])]
-    bawah = [baris(), judul("KONTROL")] + [baris(k) for k in kontrol]
+    bawah = [baris(), judul(tr("CONTROLS", "KONTROL"))] + [baris(k) for k in kontrol]
     n = tinggi - len(atas) - len(bawah) - 2
     if n < 2:
         bawah = []
         n = tinggi - len(atas) - 2
     tengah = []
     if n >= 1:
-        tengah = [baris(), judul("RIWAYAT")]
+        tengah = [baris(), judul(tr("HISTORY", "RIWAYAT"))]
         tengah += [baris(x[1:]) for x in baris_riwayat(sesi, n)]
     semua = atas + tengah + bawah
     if len(semua) < tinggi:
@@ -848,7 +903,8 @@ def bangun_frame(sesi, sembunyi=None):
     sisa = baris_layar - len(garis)
     if L.nama == 'tegak' and sisa >= 4:
         n = min(sisa - 2, 8)
-        garis.append(pad + isi_panel(f" {BOLD}{fg(AKSEN)}RIWAYAT{NOBOLD}", lebar_bawah))
+        garis.append(pad + isi_panel(
+            f" {BOLD}{fg(AKSEN)}{tr('HISTORY', 'RIWAYAT')}{NOBOLD}", lebar_bawah))
         for x in baris_riwayat(sesi, n):
             garis.append(pad + isi_panel(x, lebar_bawah))
         sisa = baris_layar - len(garis)
@@ -862,12 +918,12 @@ def frame_terlalu_kecil():
         "",
         f"  {BOLD}{fg(AKSEN)}●{NOBOLD} {BOLD}{fg(TEKS)}CaturCLI{RESET}",
         "",
-        f"  {BOLD}{fg(EMAS)}Terminal terlalu kecil{RESET}",
-        f"  {fg(TEKS)}Ukuran sekarang : {kol} x {baris}{RESET}",
-        f"  {fg(TEKS)}Ukuran minimal  : 36 x 15 (papan mini){RESET}",
-        f"  {fg(TEKS_REDUP)}36 x 22 untuk info lengkap; 80 x 24 dan 100 x 34 lebih lega.{RESET}",
-        f"  {fg(TEKS_REDUP)}Perbesar jendela atau perkecil font —{RESET}",
-        f"  {fg(TEKS_REDUP)}tampilan menyesuaikan otomatis.{RESET}",
+        f"  {BOLD}{fg(EMAS)}{tr('Terminal is too small', 'Terminal terlalu kecil')}{RESET}",
+        f"  {fg(TEKS)}{tr('Current size :', 'Ukuran sekarang :')} {kol} x {baris}{RESET}",
+        f"  {fg(TEKS)}{tr('Minimum size :', 'Ukuran minimal  :')} 36 x 15 ({tr('mini board', 'papan mini')}){RESET}",
+        f"  {fg(TEKS_REDUP)}{tr('36 x 22 for full info; 80 x 24 and 100 x 34 are roomier.', '36 x 22 untuk info lengkap; 80 x 24 dan 100 x 34 lebih lega.')}{RESET}",
+        f"  {fg(TEKS_REDUP)}{tr('Enlarge the window or reduce the font —', 'Perbesar jendela atau perkecil font —')}{RESET}",
+        f"  {fg(TEKS_REDUP)}{tr('the layout adjusts automatically.', 'tampilan menyesuaikan otomatis.')}{RESET}",
     ]
 
 def render(sesi, overlay=None, sembunyi=None):

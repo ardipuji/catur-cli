@@ -3,13 +3,15 @@ import time
 from types import SimpleNamespace
 
 from .config import VERSI
+from .i18n import tr
 
 from .tui import (
     AKSEN, AKSEN_GELAP, AKSEN_TERANG, APP_BG, BOLD, NOBOLD, PANEL_BG,
     PANEL_BG2, PENGATURAN, RESET, TEKS, TEKS_REDUP, TEMA, _baris_tombol,
     baca_input_event, bangun_header_dasar, bangun_papan, baris_huruf, bungkus_teks,
-    campur, cek_tombol, fg, isi_panel, layar_sentuh, panjang_terlihat, papan_contoh,
-    pilih_sel, tampilkan_pintasan, tema_aktif, tengah, tulis_frame,
+    campur, cek_tombol, fg, isi_panel, kode_bahasa, layar_sentuh, nama_tema,
+    panjang_terlihat, papan_contoh, pilih_bahasa, pilih_sel, tampilkan_pintasan,
+    tema_aktif, tengah, tulis_frame,
 )
 
 from .update import tampilkan_popup_update
@@ -92,14 +94,17 @@ def bangun_splash(nyala=True):
                  f"{fg(AKSEN_GELAP)}{'━' * 11}{RESET}"]
 
     if dalam >= 46:
-        tagline = "Catur tanpa ribet, langsung dari terminalmu"
-        mulai = "Tekan [ENTER] atau ketuk layar untuk mulai bermain"
+        tagline = tr("Play chess right from your terminal",
+                     "Catur tanpa ribet, langsung dari terminalmu")
+        mulai = tr("Press [ENTER] or tap to start playing",
+                   "Tekan [ENTER] atau ketuk layar untuk mulai bermain")
     else:
-        tagline = "Catur langsung dari terminalmu"
-        mulai = "Ketuk layar / [ENTER] untuk mulai"
+        tagline = tr("Chess right in your terminal",
+                     "Catur langsung dari terminalmu")
+        mulai = tr("Tap / [ENTER] to start", "Ketuk layar / [ENTER] untuk mulai")
     if len(mulai) > dalam - 2:
-        mulai = "Ketuk layar untuk mulai"
-    teks_bantuan = f"{BOLD}{fg(TEKS)}?{NOBOLD}  {fg(TEKS_REDUP)}lihat semua pintasan{RESET}"
+        mulai = tr("Tap the screen to start", "Ketuk layar untuk mulai")
+    teks_bantuan = f"{BOLD}{fg(TEKS)}?{NOBOLD}  {fg(TEKS_REDUP)}{tr('view all shortcuts', 'lihat semua pintasan')}{RESET}"
 
     isi = [""] + judul + ["",
            f"{BOLD}{fg(TEKS)}{tagline}{RESET}", "",
@@ -156,31 +161,50 @@ def tampilkan_splash():
                 continue
             return True
 
-MENU_ITEMS = [
-    ("1", "EASY",      "Santai — pembuka offbeat & sesekali lengah", 1),
-    ("2", "MEDIUM",    "Klasik — pembuka solid & jarang blunder", 2),
-    ("3", "HARD",      "Taktis — pembuka tajam, agresif & adaptif ML", 3),
-    ("4", "BUAT ROOM", "Buat room 6 digit — kamu PUTIH", 'buat_room'),
-    ("5", "MASUK ROOM", "Gabung pakai kode — kamu HITAM", 'masuk_room'),
-    ("T", "TEMA",      None, 'tema'),
-    ("Q", "KELUAR",    "Tutup aplikasi catur terminal", None),
-]
+def menu_items():
+    return [
+        ("1", "EASY",
+         tr("Casual — offbeat openings and the occasional slip",
+            "Santai — pembuka offbeat & sesekali lengah"), 1),
+        ("2", "MEDIUM",
+         tr("Classic — solid openings and rare blunders",
+            "Klasik — pembuka solid & jarang blunder"), 2),
+        ("3", "HARD",
+         tr("Tactical — sharp openings, aggressive and ML-adaptive",
+            "Taktis — pembuka tajam, agresif & adaptif ML"), 3),
+        ("4", tr("CREATE ROOM", "BUAT ROOM"),
+         tr("Create a 6-digit room — you are WHITE",
+            "Buat room 6 digit — kamu PUTIH"), 'buat_room'),
+        ("5", tr("JOIN ROOM", "MASUK ROOM"),
+         tr("Join with a code — you are BLACK",
+            "Gabung pakai kode — kamu HITAM"), 'masuk_room'),
+        ("T", tr("THEME", "TEMA"), None, 'tema'),
+        ("Q", tr("QUIT", "KELUAR"),
+         tr("Close the terminal chess app", "Tutup aplikasi catur terminal"), None),
+    ]
 
 URUTAN_MENU = [0, 1, 2, 3, 4, 6]
 
-DETAIL_MENU = {
-    0: ("Bot Santai", "Lawan bot",
-        "Pembuka offbeat dan sesekali lengah. Cocok untuk pemanasan atau yang baru belajar."),
-    1: ("Bot Klasik", "Lawan bot",
-        "Pembuka solid dan jarang blunder. Lawan yang seimbang untuk latihan."),
-    2: ("Bot Taktis", "Lawan bot",
-        "Pembuka tajam, bermain agresif, dan beradaptasi dengan model ML dari permainanmu."),
-    3: ("Buat Room Online", "Online 1 vs 1",
-        "Buat room 6 digit lalu bagikan kodenya ke teman. Kamu bermain PUTIH."),
-    4: ("Masuk Room Online", "Online 1 vs 1",
-        "Masukkan kode 6 digit dari temanmu. Kamu bermain HITAM."),
-    6: ("Keluar", "Aplikasi", "Tutup aplikasi catur terminal."),
-}
+def detail_menu():
+    return {
+        0: (tr("Casual Bot", "Bot Santai"), tr("Play a bot", "Lawan bot"),
+            tr("Offbeat openings and the occasional slip. Great for a warm-up or for new players.",
+               "Pembuka offbeat dan sesekali lengah. Cocok untuk pemanasan atau yang baru belajar.")),
+        1: (tr("Classic Bot", "Bot Klasik"), tr("Play a bot", "Lawan bot"),
+            tr("Solid openings and rare blunders. A balanced opponent for practice.",
+               "Pembuka solid dan jarang blunder. Lawan yang seimbang untuk latihan.")),
+        2: (tr("Tactical Bot", "Bot Taktis"), tr("Play a bot", "Lawan bot"),
+            tr("Sharp openings, aggressive play, and adaptation from the ML model trained on your games.",
+               "Pembuka tajam, bermain agresif, dan beradaptasi dengan model ML dari permainanmu.")),
+        3: (tr("Create Online Room", "Buat Room Online"), tr("Online 1 vs 1", "Online 1 vs 1"),
+            tr("Create a 6-digit room and share the code with a friend. You play WHITE.",
+               "Buat room 6 digit lalu bagikan kodenya ke teman. Kamu bermain PUTIH.")),
+        4: (tr("Join Online Room", "Masuk Room Online"), tr("Online 1 vs 1", "Online 1 vs 1"),
+            tr("Enter the 6-digit code from your friend. You play BLACK.",
+               "Masukkan kode 6 digit dari temanmu. Kamu bermain HITAM.")),
+        6: (tr("Quit", "Keluar"), tr("Application", "Aplikasi"),
+            tr("Close the terminal chess app.", "Tutup aplikasi catur terminal.")),
+    }
 
 _GESER = {'mulai': 0.0, 'aktif': False}
 
@@ -195,7 +219,7 @@ def teks_jalan(teks, lebar):
     return teks[awal:awal + lebar]
 
 def baris_item_menu(idx, aktif, lebar, tinggi):
-    kode, judul, desk, jenis = MENU_ITEMS[idx]
+    kode, judul, desk, jenis = menu_items()[idx]
     pilih = (idx == aktif)
     latar = PANEL_BG2 if pilih else PANEL_BG
     tanda = f"{BOLD}{fg(AKSEN)}▌{NOBOLD}" if pilih else " "
@@ -212,7 +236,7 @@ def baris_item_menu(idx, aktif, lebar, tinggi):
     return [isi_panel(r, lebar, latar) for r in rows[:tinggi]]
 
 def aktifkan_item(idx):
-    jenis = MENU_ITEMS[idx][3]
+    jenis = menu_items()[idx][3]
     if isinstance(jenis, int):
         return jenis
     if jenis in ('buat_room', 'masuk_room'):
@@ -224,11 +248,23 @@ def aktifkan_item(idx):
 
 def _bar_bawah_menu(kol, y):
     kiri = f" {fg(TEKS_REDUP)}v{VERSI} · Python CLI{RESET}"
-    kanan_teks = "?  pintasan    Q  keluar "
-    x_bantu = kol - len(kanan_teks) + 1
-    kanan = (f"{BOLD}{fg(AKSEN)}?{NOBOLD}{fg(TEKS_REDUP)}  pintasan    "
-             f"{BOLD}{fg(AKSEN)}Q{NOBOLD}{fg(TEKS_REDUP)}  keluar {RESET}")
-    tui.TOMBOL_LAYAR.append((x_bantu, y, x_bantu + 11, y, 'm_bantu'))
+    kode = kode_bahasa().upper()
+    label_bahasa = tr("language", "bahasa")
+    label_bantu = tr("shortcuts", "pintasan")
+    label_keluar = tr("quit", "keluar")
+    kanan_teks = f"{kode}  {label_bahasa}    ?  {label_bantu}    Q  {label_keluar} "
+    x_awal = kol - len(kanan_teks) + 1
+    lebar_bahasa = len(kode) + 2 + len(label_bahasa)
+    lebar_bantu = 1 + 2 + len(label_bantu)
+    x_bahasa = x_awal
+    x_bantu = x_bahasa + lebar_bahasa + 4
+    x_keluar = x_bantu + lebar_bantu + 4
+    kanan = (f"{BOLD}{fg(AKSEN)}{kode}{NOBOLD}{fg(TEKS_REDUP)}  {label_bahasa}    "
+             f"{BOLD}{fg(AKSEN)}?{NOBOLD}{fg(TEKS_REDUP)}  {label_bantu}    "
+             f"{BOLD}{fg(AKSEN)}Q{NOBOLD}{fg(TEKS_REDUP)}  {label_keluar} {RESET}")
+    tui.TOMBOL_LAYAR.append((x_bahasa, y, x_bahasa + lebar_bahasa - 1, y, 'm_bahasa'))
+    tui.TOMBOL_LAYAR.append((x_bantu, y, x_bantu + lebar_bantu - 1, y, 'm_bantu'))
+    tui.TOMBOL_LAYAR.append((x_keluar, y, x_keluar + len('Q  ') + len(label_keluar) - 1, y, 'm_keluar'))
     spasi = max(1, kol - panjang_terlihat(kiri) - len(kanan_teks))
     return isi_panel(kiri + " " * spasi + kanan, kol, PANEL_BG)
 
@@ -247,8 +283,8 @@ def bangun_menu_lebar(aktif, kol, baris):
     kepala = [isi_panel("", sbw),
               isi_panel(f"  {BOLD}{fg(AKSEN)}●{NOBOLD}{RESET} {BOLD}{fg(TEKS)}CaturCLI{RESET}", sbw),
               isi_panel("", sbw),
-              isi_panel(f"  {BOLD}{fg(TEKS)}Mode Permainan{RESET}", sbw),
-              isi_panel(f"  {fg(TEKS_REDUP)}Lawan bot • online 1 vs 1{RESET}", sbw),
+              isi_panel(f"  {BOLD}{fg(TEKS)}{tr('Game Modes', 'Mode Permainan')}{RESET}", sbw),
+              isi_panel(f"  {fg(TEKS_REDUP)}{tr('Play bots • online 1 vs 1', 'Lawan bot • online 1 vs 1')}{RESET}", sbw),
               isi_panel("", sbw)]
     n = len(URUTAN_MENU)
     ih = max(1, min(3, (ph - len(kepala) - 3) // n))
@@ -259,10 +295,10 @@ def bangun_menu_lebar(aktif, kol, baris):
         kotak.append((x_side, x_side + sbw - 1, y1, 2 + len(side) - 1, idx))
     while len(side) < ph - 1:
         side.append(isi_panel("", sbw))
-    side.append(isi_panel(f"  {fg(TEKS_REDUP)}Tema  {fg(TEKS)}{tema_aktif()['nama']}{RESET}", sbw))
+    side.append(isi_panel(f"  {fg(TEKS_REDUP)}{tr('Theme', 'Tema')}  {fg(TEKS)}{nama_tema()}{RESET}", sbw))
     side = side[:ph]
 
-    judul, kategori, desk = DETAIL_MENU[aktif]
+    judul, kategori, desk = detail_menu()[aktif]
     atas = [isi_panel("", mw),
             isi_panel(f"  {BOLD}{fg(AKSEN)}{judul}{RESET}", mw),
             isi_panel(f"  {fg(TEKS_REDUP)}{kategori}{RESET}", mw)]
@@ -290,17 +326,17 @@ def bangun_menu_lebar(aktif, kol, baris):
     else:
         tengah_baris = [isi_panel("", mw)] * max(0, sisa // 2 - 1)
         tengah_baris.append(isi_panel(tengah(f"{fg(AKSEN)}♞{RESET}", mw), mw))
-        tengah_baris.append(isi_panel(tengah(f"{fg(TEKS_REDUP)}Pilih mode permainan di sebelah kiri{RESET}", mw), mw))
+        tengah_baris.append(isi_panel(tengah(f"{fg(TEKS_REDUP)}{tr('Choose a game mode on the left', 'Pilih mode permainan di sebelah kiri')}{RESET}", mw), mw))
     while len(tengah_baris) < sisa:
         tengah_baris.append(isi_panel("", mw))
     tengah_baris = tengah_baris[:sisa]
 
     pilihan_tombol = [
-        [("▶ Mulai (Enter)", 'm_mulai', AKSEN),
-         (f"Tema: {tema_aktif()['nama']} (T)", 'm_tema', PANEL_BG2)],
-        [("▶ Mulai", 'm_mulai', AKSEN),
-         (f"Tema: {tema_aktif()['nama']}", 'm_tema', PANEL_BG2)],
-        [("▶", 'm_mulai', AKSEN), ("Tema", 'm_tema', PANEL_BG2)],
+        [(tr("▶ Start (Enter)", "▶ Mulai (Enter)"), 'm_mulai', AKSEN),
+         (tr(f"Theme: {nama_tema()} (T)", f"Tema: {nama_tema()} (T)"), 'm_tema', PANEL_BG2)],
+        [(tr("▶ Start", "▶ Mulai"), 'm_mulai', AKSEN),
+         (tr(f"Theme: {nama_tema()}", f"Tema: {nama_tema()}"), 'm_tema', PANEL_BG2)],
+        [("▶", 'm_mulai', AKSEN), (tr("Theme", "Tema"), 'm_tema', PANEL_BG2)],
     ]
     for daftar in pilihan_tombol:
         lebar_tombol = sum(len(t) + 2 for t, _, _ in daftar) + len(daftar) - 1
@@ -318,18 +354,18 @@ def bangun_menu_lebar(aktif, kol, baris):
         lines.append("")
     lines.append(_bar_bawah_menu(kol, baris - 1))
     if layar_sentuh():
-        petunjuk = '↑↓ pilih · ketuk langsung jalan · Q keluar'
+        petunjuk = tr('↑↓ choose · tap to start · Q to quit', '↑↓ pilih · ketuk langsung jalan · Q keluar')
     else:
-        petunjuk = '↑↓ / klik pilih · Enter / Mulai jalankan'
+        petunjuk = tr('↑↓ / click to choose · Enter / Start to play', '↑↓ / klik pilih · Enter / Mulai jalankan')
     lines.append(f" {fg(TEKS_REDUP)}{teks_jalan(petunjuk, kol - 2)}{RESET}")
     return lines, kotak
 
 def bangun_menu_sempit(aktif, kol, baris):
     kotak = []
     lebar = kol - 2
-    lines = [bangun_header_dasar(kol, "catur terminal"),
+    lines = [bangun_header_dasar(kol, tr("terminal chess", "catur terminal")),
              "",
-             f" {fg(TEKS_REDUP)}Pilih mode permainan{RESET}"]
+             f" {fg(TEKS_REDUP)}{tr('Choose a game mode', 'Pilih mode permainan')}{RESET}"]
     n = len(URUTAN_MENU)
     bebas = baris - 6
     ih = max(1, min(3, bebas // n))
@@ -342,17 +378,20 @@ def bangun_menu_sempit(aktif, kol, baris):
     while len(lines) < baris - 2:
         lines.append("")
     y = len(lines) + 1
+    label_bahasa = f"{tr('LANG', 'BAHASA')}: {kode_bahasa().upper()}"
     if kol >= 38:
-        daftar = [(f"TEMA: {tema_aktif()['nama']}", 'm_tema', PANEL_BG2),
+        daftar = [(tr(f"THEME: {nama_tema()}", f"TEMA: {nama_tema()}"), 'm_tema', PANEL_BG2),
+                  (label_bahasa, 'm_bahasa', PANEL_BG2),
                   ("?", 'm_bantu', AKSEN)]
     else:
-        daftar = [("TEMA", 'm_tema', PANEL_BG2),
+        daftar = [(tr("THEME", "TEMA"), 'm_tema', PANEL_BG2),
+                  (kode_bahasa().upper(), 'm_bahasa', PANEL_BG2),
                   ("?", 'm_bantu', AKSEN)]
     lines.append(" " + _baris_tombol(daftar, 2, y))
     if layar_sentuh():
-        petunjuk = 'Ketuk pilihan · Q keluar'
+        petunjuk = tr('Tap an option · Q to quit', 'Ketuk pilihan · Q keluar')
     else:
-        petunjuk = '↑↓ / klik pilih · Enter jalankan'
+        petunjuk = tr('↑↓ / click to choose · Enter to play', '↑↓ / klik pilih · Enter jalankan')
     lines.append(f" {fg(TEKS_REDUP)}{teks_jalan(petunjuk, kol - 2)}{RESET}")
     return lines, kotak
 
@@ -422,6 +461,8 @@ def tampilkan_menu(cek_update=None):
                 return 'masuk_room'
             elif nilai == 't':
                 aktifkan_item(5)
+            elif nilai == 'l':
+                pilih_bahasa()
             elif nilai == '?':
                 tampilkan_pintasan()
             elif nilai in ('q', 'QUIT'):
@@ -435,8 +476,12 @@ def tampilkan_menu(cek_update=None):
                     return hasil
             elif aksi == 'm_tema':
                 aktifkan_item(5)
+            elif aksi == 'm_bahasa':
+                pilih_bahasa()
             elif aksi == 'm_bantu':
                 tampilkan_pintasan()
+            elif aksi == 'm_keluar':
+                return None
             else:
                 for xa, xb, ya, yb, idx in kotak:
                     if xa <= mx <= xb and ya <= my <= yb:

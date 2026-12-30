@@ -11,6 +11,8 @@ from .engine import (
     dapatkan_semua_langkah_sah, pulihkan_state, reset_papan, sedang_skak, simpan_state,
 )
 
+from .i18n import tr
+
 from .game import (
     Sesi, hitung_skak_pos, kerjakan_langkah, klik_kotak, perlu_konfirmasi, render,
     sisa_waktu,
@@ -61,7 +63,7 @@ def ambil_room(kode):
     if data is None:
         return None, ""
     if not isinstance(data, dict):
-        return None, "Format data room tidak valid."
+        return None, tr("Invalid room data format.", "Format data room tidak valid.")
     return data, ""
 
 def warna_lawan(sesi):
@@ -110,7 +112,7 @@ def terapkan_room(sesi, room):
     if isinstance(lawan, dict) and lawan.get('nama'):
         sesi.nama_lawan = str(lawan.get('nama'))
     elif sesi.mode == 'online':
-        sesi.nama_lawan = "Menunggu lawan"
+        sesi.nama_lawan = tr("Waiting for opponent", "Menunggu lawan")
 
     sesi.terpilih = None
     sesi.langkah_valid = set()
@@ -166,8 +168,7 @@ def _room_bersih(room):
 def _kirim_room(sesi, payload):
     if firebase_put(f"rooms/{sesi.kode_room}", payload):
         return True
-    if 'pemenang' in payload and ('Akses ditolak' in config.PESAN_GALAT_FIREBASE
-                                  or 'menolak' in config.PESAN_GALAT_FIREBASE):
+    if 'pemenang' in payload and config.firebase_ditolak():
         cadangan = dict(payload)
         cadangan.pop('pemenang', None)
         if firebase_put(f"rooms/{sesi.kode_room}", cadangan):
@@ -250,7 +251,7 @@ def lakukan_langkah_online(sesi, r1, c1, r2, c2, promosi='Q'):
     sesi.terpilih = None
     sesi.langkah_valid = set()
     sesi.skak_pos = set()
-    sesi.set("Mengirim langkah ke Firebase...", 'info')
+    sesi.set(tr("Sending move to Firebase...", "Mengirim langkah ke Firebase..."), 'info')
     render(sesi)
 
     tangkap, notasi = kerjakan_langkah(sesi, r1, c1, r2, c2, promosi, animasi=False)
@@ -274,18 +275,22 @@ def lakukan_langkah_online(sesi, r1, c1, r2, c2, promosi='Q'):
         if skak:
             sesi.riwayat[-1] += '#'
             pemenang_akhir = 'putih' if not putih_berikut else 'hitam'
-            pesan = f"SKAKMAT! {pemenang_akhir.upper()} menang."
+            pesan = tr(f"CHECKMATE! {pemenang_akhir.upper()} wins.",
+                       f"SKAKMAT! {pemenang_akhir.upper()} menang.")
             tipe = 'ok' if pemenang_akhir == sesi.warna_kamu else 'bad'
         else:
-            pesan = "REMIS (stalemate) — tidak ada langkah sah."
+            pesan = tr("DRAW (stalemate) — no legal moves.",
+                       "REMIS (stalemate) — tidak ada langkah sah.")
             tipe = 'warn'
     else:
         if skak:
             sesi.riwayat[-1] += '+'
-            pesan = f"Langkah {notasi} terkirim — SKAK! Menunggu lawan."
+            pesan = tr(f"Move {notasi} sent — CHECK! Waiting for opponent.",
+                       f"Langkah {notasi} terkirim — SKAK! Menunggu lawan.")
             tipe = 'warn'
         else:
-            pesan = f"Langkah {notasi} terkirim. Menunggu lawan..."
+            pesan = tr(f"Move {notasi} sent. Waiting for opponent...",
+                       f"Langkah {notasi} terkirim. Menunggu lawan...")
             tipe = 'info'
     tipe_room = 'info' if selesai else tipe
     sesi.pemenang = pemenang_akhir
@@ -293,7 +298,8 @@ def lakukan_langkah_online(sesi, r1, c1, r2, c2, promosi='Q'):
     room, galat = ambil_room(sesi.kode_room)
     if room is None:
         _pulihkan_lokal(sesi, cadangan)
-        sesi.set(galat or "Room tidak ditemukan (mungkin sudah dihapus).", 'bad')
+        sesi.set(galat or tr("Room not found (it may have been deleted).",
+                              "Room tidak ditemukan (mungkin sudah dihapus)."), 'bad')
         return
 
     terakhir = {'dari': [r1, c1], 'ke': [r2, c2], 'notasi': notasi,
@@ -311,7 +317,8 @@ def lakukan_langkah_online(sesi, r1, c1, r2, c2, promosi='Q'):
                           pemenang=pemenang_akhir)
     if not _kirim_room(sesi, payload):
         _pulihkan_lokal(sesi, cadangan)
-        sesi.set(f"Gagal mengirim langkah: {config.PESAN_GALAT_FIREBASE}", 'bad')
+        sesi.set(tr(f"Failed to send move: {config.PESAN_GALAT_FIREBASE}",
+                    f"Gagal mengirim langkah: {config.PESAN_GALAT_FIREBASE}"), 'bad')
         return
 
     sesi.revisi = payload['revisi']
@@ -320,7 +327,8 @@ def lakukan_langkah_online(sesi, r1, c1, r2, c2, promosi='Q'):
     else:
         sesi.giliran = warna_berikut
     sesi.set(pesan, tipe)
-    info_makan = f" (memakan {glyph(tangkap)})" if tangkap != '.' else ""
+    info_makan = (tr(f" (captured {glyph(tangkap)})", f" (memakan {glyph(tangkap)})")
+                  if tangkap != '.' else "")
     if not selesai:
         sesi.set(pesan + info_makan, tipe)
 
@@ -349,7 +357,8 @@ def selesaikan_waktu_online(sesi):
     sesi.giliran = 'selesai'
     sesi.pemenang = menang
 
-    pesan = f"Waktu {kalah.upper()} habis — {menang.upper()} menang!"
+    pesan = tr(f"{kalah.upper()} ran out of time — {menang.upper()} wins!",
+                   f"Waktu {kalah.upper()} habis — {menang.upper()} menang!")
     tipe = 'ok' if menang == sesi.warna_kamu else 'bad'
 
     if room is None:
@@ -371,7 +380,8 @@ def selesaikan_waktu_online(sesi):
         sesi.revisi = payload['revisi']
         sesi.set(pesan, tipe)
     else:
-        sesi.set(f"Waktu habis, tetapi gagal sinkron ke Firebase: {config.PESAN_GALAT_FIREBASE}", 'warn')
+        sesi.set(tr(f"Time ran out, but syncing to Firebase failed: {config.PESAN_GALAT_FIREBASE}",
+                    f"Waktu habis, tetapi gagal sinkron ke Firebase: {config.PESAN_GALAT_FIREBASE}"), 'warn')
 
 def menyerah_online(sesi):
     if sesi.mode != 'online' or sesi.selesai or not sesi.kode_room:
@@ -382,14 +392,16 @@ def menyerah_online(sesi):
         sesi.selesai = True
         sesi.giliran = 'selesai'
         sesi.pemenang = warna_lawan(sesi)
-        sesi.set("Permainan ditutup, tetapi status menyerah gagal dikirim."
+        sesi.set(tr("The game was closed, but the resignation status failed to send.",
+                    "Permainan ditutup, tetapi status menyerah gagal dikirim.")
                  + (" " + galat if galat else ""), 'warn')
         return False
 
     if room.get('selesai'):
         return True
     if not terapkan_room(sesi, room):
-        sesi.set("Data room tidak valid; gagal mengirim status menyerah.", 'warn')
+        sesi.set(tr("Invalid room data; failed to send resignation status.",
+                    "Data room tidak valid; gagal mengirim status menyerah."), 'warn')
         return False
 
     menang = warna_lawan(sesi)
@@ -404,7 +416,9 @@ def menyerah_online(sesi):
     sesi.terpilih = None
     sesi.langkah_valid = set()
 
-    pesan = (f"{sesi.warna_kamu.upper()} keluar dari permainan — "
+    pesan = tr(f"{sesi.warna_kamu.upper()} left the game — "
+                 f"{menang.upper()} wins.",
+             f"{sesi.warna_kamu.upper()} keluar dari permainan — "
              f"{menang.upper()} menang.")
     waktu_payload = None
     if sesi.batas_menit:
@@ -420,7 +434,8 @@ def menyerah_online(sesi):
     if _kirim_room(sesi, payload):
         sesi.revisi = payload['revisi']
         return True
-    sesi.set("Gagal mengirim status menyerah ke Firebase.", 'warn')
+    sesi.set(tr("Failed to send resignation status to Firebase.",
+                    "Gagal mengirim status menyerah ke Firebase."), 'warn')
     return False
 
 def cek_waktu_online(sesi):
@@ -453,16 +468,19 @@ def periksa_update_online(sesi):
         if sesi.giliran == sesi.warna_kamu:
             skak = sedang_skak(sesi.warna_kamu == 'putih')
             if skak:
-                sesi.set(f"Lawan melangkah {notasi} — SKAK! Lindungi rajamu.", 'warn')
+                sesi.set(tr(f"Opponent played {notasi} — CHECK! Protect your king.",
+                            f"Lawan melangkah {notasi} — SKAK! Lindungi rajamu."), 'warn')
             else:
-                sesi.set(f"Lawan melangkah {notasi}. Giliranmu!", 'info')
+                sesi.set(tr(f"Opponent played {notasi}. Your turn!",
+                            f"Lawan melangkah {notasi}. Giliranmu!"), 'info')
         else:
-            sesi.set("Menunggu langkah lawan...", 'info')
+            sesi.set(tr("Waiting for opponent's move...", "Menunggu langkah lawan..."), 'info')
     return True
 
 def _info_nama_pemain():
-    nama = minta_teks("NAMA PEMAIN",
-                      "Nama yang dilihat lawan. Boleh memakai huruf kapital.",
+    nama = minta_teks(tr("PLAYER NAME", "NAMA PEMAIN"),
+                      tr("The name your opponent sees. You can use capital letters.",
+                         "Nama yang dilihat lawan. Boleh memakai huruf kapital."),
                       panjang_maks=20, nilai_awal=config.NAMA_PEMAIN[:20])
     if nama is None:
         return None
@@ -480,8 +498,9 @@ def buat_room_online():
 
     uid = auth_mod.uid()
     if not uid:
-        pesan_sementara("AUTENTIKASI", "Gagal memperoleh identitas Firebase. "
-                        "Periksa koneksi internet lalu coba lagi.", 'bad')
+        pesan_sementara(tr("AUTHENTICATION", "AUTENTIKASI"),
+                        tr("Failed to get Firebase identity. Check your internet connection and try again.",
+                           "Gagal memperoleh identitas Firebase. Periksa koneksi internet lalu coba lagi."), 'bad')
         return None
     id_pemain = uid
     reset_papan()
@@ -496,7 +515,9 @@ def buat_room_online():
             kode = kandidat
             break
     if kode is None:
-        pesan_sementara("ROOM GAGAL", "Tidak mendapat kode room kosong. Coba lagi.", 'bad')
+        pesan_sementara(tr("ROOM FAILED", "ROOM GAGAL"),
+                        tr("Could not get an empty room code. Try again.",
+                           "Tidak mendapat kode room kosong. Coba lagi."), 'bad')
         return None
 
     now = time.time()
@@ -514,14 +535,16 @@ def buat_room_online():
         'tangkap_putih': [],
         'tangkap_hitam': [],
         'selesai': False,
-        'pesan': "Menunggu pemain kedua bergabung...",
+        'pesan': tr("Waiting for the second player to join...",
+                    "Menunggu pemain kedua bergabung..."),
         'pesan_tipe': 'info',
         'terakhir': {},
         'waktu': {'menit': menit, 'sisa': {'putih': menit * 60.0,
                                             'hitam': menit * 60.0}},
     }
     if not firebase_put(f"rooms/{kode}", payload):
-        pesan_sementara("GAGAL MEMBUAT ROOM", config.PESAN_GALAT_FIREBASE, 'bad')
+        pesan_sementara(tr("FAILED TO CREATE ROOM", "GAGAL MEMBUAT ROOM"),
+                        config.PESAN_GALAT_FIREBASE, 'bad')
         return None
 
     room = tampilkan_menunggu(kode, menit)
@@ -529,14 +552,18 @@ def buat_room_online():
         return None
 
     sesi = Sesi(1, mode='online', warna_kamu='putih', kode_room=kode,
-                nama_lawan='Lawan', id_pemain=id_pemain)
+                nama_lawan=tr('Opponent', 'Lawan'), id_pemain=id_pemain)
     if not terapkan_room(sesi, room):
-        pesan_sementara("ROOM RUSAK", "State papan dari room tidak valid.", 'bad')
+        pesan_sementara(tr("BROKEN ROOM", "ROOM RUSAK"),
+                        tr("The board state from the room is invalid.",
+                           "State papan dari room tidak valid."), 'bad')
         return None
     if sesi.giliran == 'putih':
-        sesi.set(f"Lawan bergabung! Kamu PUTIH — giliranmu. Waktu {menit} menit.", 'ok')
+        sesi.set(tr(f"Opponent joined! You are WHITE — your turn. Time: {menit} minutes.",
+                    f"Lawan bergabung! Kamu PUTIH — giliranmu. Waktu {menit} menit."), 'ok')
     else:
-        sesi.set(f"Lawan bergabung! Kamu PUTIH. Menunggu lawan. Waktu {menit} menit.", 'info')
+        sesi.set(tr(f"Opponent joined! You are WHITE. Waiting for opponent. Time: {menit} minutes.",
+                    f"Lawan bergabung! Kamu PUTIH. Menunggu lawan. Waktu {menit} menit."), 'info')
     return sesi
 
 def masuk_room_online():
@@ -545,20 +572,23 @@ def masuk_room_online():
         return None
 
     kode = minta_teks(
-        "MASUK ROOM",
-        "Masukkan kode room 6 digit dari temanmu.",
+        tr("JOIN ROOM", "MASUK ROOM"),
+        tr("Enter the 6-digit room code from your friend.",
+           "Masukkan kode room 6 digit dari temanmu."),
         panjang_maks=6,
         hanya_angka=True,
         validasi=lambda t: None if valid_kode_room(t)
-        else "Kode room harus tepat 6 angka.",
+        else tr("Room code must be exactly 6 digits.",
+                  "Kode room harus tepat 6 angka."),
     )
     if not kode:
         return None
 
     uid = auth_mod.uid()
     if not uid:
-        pesan_sementara("AUTENTIKASI", "Gagal memperoleh identitas Firebase. "
-                        "Periksa koneksi internet lalu coba lagi.", 'bad')
+        pesan_sementara(tr("AUTHENTICATION", "AUTENTIKASI"),
+                        tr("Failed to get Firebase identity. Check your internet connection and try again.",
+                           "Gagal memperoleh identitas Firebase. Periksa koneksi internet lalu coba lagi."), 'bad')
         return None
     now = time.time()
     id_pemain = uid
@@ -569,33 +599,41 @@ def masuk_room_online():
         f"rooms/{kode}/status": 'berjalan',
         f"rooms/{kode}/giliran": 'putih',
         f"rooms/{kode}/revisi": 1,
-        f"rooms/{kode}/pesan": f"Permainan dimulai! {nama} (HITAM) bergabung.",
+        f"rooms/{kode}/pesan": tr(f"Game started! {nama} (BLACK) joined.",
+                                             f"Permainan dimulai! {nama} (HITAM) bergabung."),
         f"rooms/{kode}/pesan_tipe": 'ok',
         f"rooms/{kode}/waktu/jalan_sejak": now,
     }
     if not firebase_patch("", patch):
         detail = config.PESAN_GALAT_FIREBASE
-        if 'Akses ditolak' in detail or 'menolak' in detail:
+        if config.firebase_ditolak(detail):
             pesan_sementara(
-                "GAGAL MASUK ROOM",
-                f"Room {kode} tidak ditemukan, sudah penuh, atau sudah berjalan. "
-                "Jika baru memperbarui aplikasi, pastikan Rules Firebase sudah dipublikasikan.",
+                tr("FAILED TO JOIN ROOM", "GAGAL MASUK ROOM"),
+                tr(f"Room {kode} was not found, is full, or is already in progress. "
+                   "If you just updated the app, make sure the Firebase Rules have been published.",
+                   f"Room {kode} tidak ditemukan, sudah penuh, atau sudah berjalan. "
+                   "Jika baru memperbarui aplikasi, pastikan Rules Firebase sudah dipublikasikan."),
                 'bad',
             )
         else:
-            pesan_sementara("GAGAL MASUK ROOM", detail, 'bad')
+            pesan_sementara(tr("FAILED TO JOIN ROOM", "GAGAL MASUK ROOM"), detail, 'bad')
         return None
 
     room, galat = ambil_room(kode)
     if room is None:
-        pesan_sementara("ROOM TIDAK DITEMUKAN", galat or
-                        f"Room {kode} tidak dapat dibaca setelah bergabung.", 'bad')
+        pesan_sementara(tr("ROOM NOT FOUND", "ROOM TIDAK DITEMUKAN"), galat or
+                        tr(f"Room {kode} could not be read after joining.",
+                           f"Room {kode} tidak dapat dibaca setelah bergabung."), 'bad')
         return None
     if room.get('selesai'):
-        pesan_sementara("ROOM SELESAI", "Permainan di room ini sudah selesai.", 'warn')
+        pesan_sementara(tr("ROOM FINISHED", "ROOM SELESAI"),
+                        tr("The game in this room is already over.",
+                           "Permainan di room ini sudah selesai."), 'warn')
         return None
     if not state_valid(room.get('state')):
-        pesan_sementara("ROOM TIDAK VALID", "Data papan di room ini rusak/tidak lengkap.", 'bad')
+        pesan_sementara(tr("INVALID ROOM", "ROOM TIDAK VALID"),
+                        tr("The board data in this room is corrupted/incomplete.",
+                           "Data papan di room ini rusak/tidak lengkap."), 'bad')
         return None
 
     pemain = room.get('pemain')
@@ -604,20 +642,26 @@ def masuk_room_online():
     putih = pemain.get('putih') or {}
     hitam = pemain.get('hitam') or {}
     if not isinstance(hitam, dict) or hitam.get('id') != id_pemain:
-        pesan_sementara("ROOM PENUH",
-                        "Room ini sudah terisi pemain lain. Coba room lain.", 'warn')
+        pesan_sementara(tr("ROOM FULL", "ROOM PENUH"),
+                        tr("This room is already taken by another player. Try another room.",
+                           "Room ini sudah terisi pemain lain. Coba room lain."), 'warn')
         return None
     if not isinstance(putih, dict) or not putih.get('id'):
-        pesan_sementara("ROOM TIDAK VALID", "Room tidak memiliki pemain PUTIH.", 'bad')
+        pesan_sementara(tr("INVALID ROOM", "ROOM TIDAK VALID"),
+                        tr("The room has no WHITE player.",
+                           "Room tidak memiliki pemain PUTIH."), 'bad')
         return None
-    nama_putih = str(putih.get('nama') or 'Pemain Putih')
+    nama_putih = str(putih.get('nama') or tr('White Player', 'Pemain Putih'))
 
     sesi = Sesi(1, mode='online', warna_kamu='hitam', kode_room=kode,
                 nama_lawan=nama_putih, id_pemain=id_pemain)
     if not terapkan_room(sesi, room):
-        pesan_sementara("ROOM RUSAK", "State papan dari room tidak valid.", 'bad')
+        pesan_sementara(tr("BROKEN ROOM", "ROOM RUSAK"),
+                        tr("The board state from the room is invalid.",
+                           "State papan dari room tidak valid."), 'bad')
         return None
-    sesi.set(f"Kamu HITAM melawan {nama_putih}. Menunggu langkah PUTIH...", 'info')
+    sesi.set(tr(f"You are BLACK against {nama_putih}. Waiting for WHITE's move...",
+                  f"Kamu HITAM melawan {nama_putih}. Menunggu langkah PUTIH..."), 'info')
     return sesi
 
 def mainkan_online(sesi):
@@ -638,7 +682,8 @@ def mainkan_online(sesi):
             if hasil == 'hilang':
                 room_hilang = True
                 sesi.selesai = True
-                sesi.set("Room dihapus atau tidak ditemukan. Permainan berhenti.", 'bad')
+                sesi.set(tr("The room was deleted or not found. The game has stopped.",
+                            "Room dihapus atau tidak ditemukan. Permainan berhenti."), 'bad')
                 perlu_render = True
             elif hasil is True:
                 perlu_render = True
@@ -669,12 +714,14 @@ def mainkan_online(sesi):
             if nilai == 'QUIT':
                 return 'keluar'
             elif nilai == 'q':
-                if perlu_konfirmasi(sesi, 'q', "Keluar dari permainan? Kamu akan menyerah dan kalah."):
+                if perlu_konfirmasi(sesi, 'q', tr("Leave the game? You will resign and lose.",
+                                                   "Keluar dari permainan? Kamu akan menyerah dan kalah.")):
                     menyerah_online(sesi)
                     _ml_catat_permainan(sesi)
                     return 'keluar'
             elif nilai == 'm':
-                if perlu_konfirmasi(sesi, 'm', "Kembali ke menu? Kamu akan menyerah dan kalah."):
+                if perlu_konfirmasi(sesi, 'm', tr("Return to the menu? You will resign and lose.",
+                                                   "Kembali ke menu? Kamu akan menyerah dan kalah.")):
                     menyerah_online(sesi)
                     _ml_catat_permainan(sesi)
                     return 'menu'
@@ -682,11 +729,13 @@ def mainkan_online(sesi):
                 if sesi.selesai and sesi.riwayat:
                     mainkan_ulasan(sesi)
                 elif sesi.selesai:
-                    sesi.set("Belum ada langkah yang bisa diulas.", 'warn')
+                    sesi.set(tr("No moves to review yet.", "Belum ada langkah yang bisa diulas."), 'warn')
                 else:
-                    sesi.set("Ulasan tersedia setelah permainan selesai.", 'warn')
+                    sesi.set(tr("Review is available after the game ends.",
+                            "Ulasan tersedia setelah permainan selesai."), 'warn')
             elif nilai == 'u':
-                sesi.set("Undo tidak tersedia di mode online.", 'warn')
+                sesi.set(tr("Undo is not available in online mode.",
+                            "Undo tidak tersedia di mode online."), 'warn')
             elif nilai == 't':
                 PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
             elif nilai == 'i':
@@ -695,7 +744,7 @@ def mainkan_online(sesi):
                 if sesi.terpilih is not None:
                     sesi.terpilih = None
                     sesi.langkah_valid = set()
-                    sesi.set("Pilihan dibatalkan.", 'info')
+                    sesi.set(tr("Selection cancelled.", "Pilihan dibatalkan."), 'info')
             elif nilai in ARAH:
                 sesi.pakai_kursor = True
                 dr, dc = ARAH[nilai]
@@ -709,7 +758,8 @@ def mainkan_online(sesi):
         elif tipe == 'MOUSE' and tui.LAYOUT is not None:
             mx, my = nilai
             if aksi_tombol == 'menu':
-                if perlu_konfirmasi(sesi, 'm', "Kembali ke menu? Kamu akan menyerah dan kalah."):
+                if perlu_konfirmasi(sesi, 'm', tr("Return to the menu? You will resign and lose.",
+                                                   "Kembali ke menu? Kamu akan menyerah dan kalah.")):
                     menyerah_online(sesi)
                     _ml_catat_permainan(sesi)
                     return 'menu'
@@ -719,7 +769,8 @@ def mainkan_online(sesi):
                 if sesi.selesai and sesi.riwayat:
                     mainkan_ulasan(sesi)
                 else:
-                    sesi.set("Ulasan tersedia setelah permainan selesai.", 'warn')
+                    sesi.set(tr("Review is available after the game ends.",
+                    "Ulasan tersedia setelah permainan selesai."), 'warn')
                 render(sesi)
                 continue
             c_t = (mx - tui.LAYOUT.bx) // tui.LAYOUT.cw
@@ -741,28 +792,30 @@ def tampilkan_menunggu(kode, menit):
         W, x0 = lebar_kartu(58)
         detik = int(time.time() - mulai)
         titik = "." * ((detik % 3) + 1)
-        tombol = [("BATAL", 'batal', EMAS)]
-        petunjuk = 'Ketuk BATAL atau tekan Esc untuk membatalkan room'
-        konten = [f"{BOLD}{fg(AKSEN)}Menunggu lawan{titik}{RESET}", "",
-                  f"{fg(TEKS)}Bagikan kode 6 digit ini ke temanmu:{RESET}", "",
+        tombol = [(tr("CANCEL", "BATAL"), 'batal', EMAS)]
+        petunjuk = tr('Tap CANCEL or press Esc to cancel the room',
+                      'Ketuk BATAL atau tekan Esc untuk membatalkan room')
+        konten = [f"{BOLD}{fg(AKSEN)}{tr('Waiting for opponent', 'Menunggu lawan')}{titik}{RESET}", "",
+                  f"{fg(TEKS)}{tr('Share this 6-digit code with your friend:', 'Bagikan kode 6 digit ini ke temanmu:')}{RESET}", "",
                   tengah(f"{BOLD}{fg(EMAS)}╔{'═' * 16}╗{RESET}", W - 4),
                   tengah(f"{BOLD}{fg(EMAS)}║     {kode}     ║{RESET}", W - 4),
                   tengah(f"{BOLD}{fg(EMAS)}╚{'═' * 16}╝{RESET}", W - 4), ""]
         if W >= 40:
-            konten += [f"{fg(TEKS)}Kontrol waktu : {BOLD}{menit} menit{RESET}",
-                       f"{fg(TEKS)}Peran kamu    : {BOLD}PUTIH{RESET}"]
+            konten += [f"{fg(TEKS)}{tr('Time control :', 'Kontrol waktu :')} {BOLD}{menit} {tr('minutes', 'menit')}{RESET}",
+                       f"{fg(TEKS)}{tr('Your color   :', 'Peran kamu    :')} {BOLD}{tr('WHITE', 'PUTIH')}{RESET}"]
         else:
-            konten += [f"{fg(TEKS)}Waktu : {BOLD}{menit} menit{RESET}",
-                       f"{fg(TEKS)}Kamu  : {BOLD}PUTIH{RESET}"]
+            konten += [f"{fg(TEKS)}{tr('Time :', 'Waktu :')} {BOLD}{menit} {tr('minutes', 'menit')}{RESET}",
+                       f"{fg(TEKS)}{tr('You  :', 'Kamu  :')} {BOLD}{tr('WHITE', 'PUTIH')}{RESET}"]
         konten.append("")
-        for b in bungkus_teks(f"Teman: catur-cli → [5] MASUK ROOM → {kode}", W - 4):
+        for b in bungkus_teks(tr(f"Friend: catur-cli → [5] JOIN ROOM → {kode}",
+                                         f"Teman: catur-cli → [5] MASUK ROOM → {kode}"), W - 4):
             konten.append(f"{fg(TEKS_REDUP)}{b}{RESET}")
         if galat:
             konten.append("")
             for b in bungkus_teks(galat, W - 4):
                 konten.append(f"{fg((255, 120, 120))}{b}{RESET}")
         konten.append("")
-        lines = layar_kartu(konten, "Room Online", 58)
+        lines = layar_kartu(konten, tr("Online Room", "Room Online"), 58)
         lines.append("")
         y_tombol = len(lines) + 1
         lines.append(" " * (x0 - 1) + _baris_tombol(tombol, x0, y_tombol))
@@ -770,20 +823,22 @@ def tampilkan_menunggu(kode, menit):
                      + f"{fg(TEKS_REDUP)}{potong(petunjuk, W)}{RESET}")
         if len(lines) > baris_layar:
             konten = [
-                f"{BOLD}{fg(AKSEN)}Menunggu lawan{titik}{RESET}",
+                f"{BOLD}{fg(AKSEN)}{tr('Waiting for opponent', 'Menunggu lawan')}{titik}{RESET}",
                 tengah(f"{BOLD}{fg(EMAS)}╔═══ {kode} ═══╗{RESET}", W - 4),
-                f"{fg(TEKS)}Waktu {BOLD}{menit} menit{NOBOLD} · "
-                f"{fg(TEKS)}Kamu {BOLD}PUTIH{NOBOLD}{RESET}",
+                f"{fg(TEKS)}{tr('Time', 'Waktu')} {BOLD}{menit} {tr('minutes', 'menit')}{NOBOLD} · "
+                f"{fg(TEKS)}{tr('You', 'Kamu')} {BOLD}{tr('WHITE', 'PUTIH')}{NOBOLD}{RESET}",
             ]
-            for b in bungkus_teks(f"Status: menunggu lawan{titik}", W - 4):
+            for b in bungkus_teks(tr(f"Status: waiting for opponent{titik}",
+                                             f"Status: menunggu lawan{titik}"), W - 4):
                 konten.append(f"{fg(TEKS_REDUP)}{b}{RESET}")
-            for b in bungkus_teks("Bagikan kode di atas ke temanmu.", W - 4):
+            for b in bungkus_teks(tr("Share the code above with your friend.",
+                                             "Bagikan kode di atas ke temanmu."), W - 4):
                 konten.append(f"{fg(TEKS)}{b}{RESET}")
             if galat:
                 for b in bungkus_teks(galat, W - 4)[:2]:
                     konten.append(f"{fg((255, 120, 120))}{b}{RESET}")
             tui.TOMBOL_LAYAR = []
-            lines = layar_kartu(konten, "Room Online", 58)
+            lines = layar_kartu(konten, tr("Online Room", "Room Online"), 58)
             lines.append("")
             y_tombol = len(lines) + 1
             lines.append(" " * (x0 - 1) + _baris_tombol(tombol, x0, y_tombol))

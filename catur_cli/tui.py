@@ -16,6 +16,7 @@ else:
     import termios
 
 from . import engine
+from .i18n import atur_bahasa, bahasa_aktif, tr
 
 if os.name == 'nt':
     class COORD(ctypes.Structure):
@@ -307,7 +308,7 @@ GLYPH_HITAM = {'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': 
 
 NAMA_IKON = ["Blok"]
 
-PENGATURAN = {'tema': 0, 'ikon': 0}
+PENGATURAN = {'tema': 0, 'ikon': 0, 'bahasa': 'en'}
 
 STATUS_STYLE = {
     'info': ((31, 35, 46),  (228, 234, 244), '●'),
@@ -422,6 +423,25 @@ def lebar_glyph(g):
 
 def tema_aktif():
     return TEMA[PENGATURAN['tema']]
+
+def nama_tema():
+    nama = tema_aktif()['nama']
+    return tr({'Kayu': 'Wood', 'Hijau': 'Green'}.get(nama, nama), nama)
+
+def kode_bahasa():
+    kode = 'id' if bahasa_aktif() == 'id' else 'en'
+    PENGATURAN['bahasa'] = kode
+    return kode
+
+def simpan_bahasa(kode):
+    kode = atur_bahasa(kode)
+    PENGATURAN['bahasa'] = kode
+    try:
+        from .config import simpan_konfig
+        simpan_konfig(bahasa=kode)
+    except Exception:
+        pass
+    return kode
 
 def panjang_terlihat(s):
     bersih = ANSI_RE.sub("", s).replace(VS15, "")
@@ -976,8 +996,10 @@ def _minta_teks_inti(judul, petunjuk, panjang_maks=200, nilai_awal='',
         if pesan:
             lines.append(f"  {fg((255, 120, 120))}{potong(pesan, W)}{RESET}")
         else:
-            info = ("Ketik angka · Enter simpan · Esc batal" if hanya_angka
-                    else "Ketik teks · Enter simpan · Esc batal")
+            info = (tr("Type digits · Enter to save · Esc to cancel",
+                       "Ketik angka · Enter simpan · Esc batal") if hanya_angka
+                    else tr("Type text · Enter to save · Esc to cancel",
+                            "Ketik teks · Enter simpan · Esc batal"))
             lines.append(f"  {fg(TEKS_REDUP)}{potong(info, W)}{RESET}")
         tulis_frame(lines[:max(6, baris_layar)])
 
@@ -993,7 +1015,7 @@ def _minta_teks_inti(judul, petunjuk, panjang_maks=200, nilai_awal='',
             if not hasil and boleh_kosong:
                 return ''
             if not hasil:
-                pesan = "Teks tidak boleh kosong."
+                pesan = tr("Text cannot be empty.", "Teks tidak boleh kosong.")
                 continue
             if validasi is not None:
                 galat = validasi(hasil)
@@ -1007,10 +1029,11 @@ def _minta_teks_inti(judul, petunjuk, panjang_maks=200, nilai_awal='',
             continue
         if isinstance(nilai, str) and len(nilai) == 1 and nilai.isprintable():
             if hanya_angka and not nilai.isdigit():
-                pesan = "Hanya angka yang diperbolehkan."
+                pesan = tr("Only digits are allowed.", "Hanya angka yang diperbolehkan.")
                 continue
             if len(teks) >= panjang_maks:
-                pesan = f"Maksimal {panjang_maks} karakter."
+                pesan = tr(f"Maximum {panjang_maks} characters.",
+                           f"Maksimal {panjang_maks} karakter.")
                 continue
             teks += nilai
             pesan = ""
@@ -1030,14 +1053,14 @@ def _baris_tombol(daftar, x0, y):
 
 def _layar_analisis():
     global TOMBOL_LAYAR
-    mesin = "mesin Python bawaan"
+    mesin = tr("built-in Python engine", "mesin Python bawaan")
     TOMBOL_LAYAR = []
     tulis_frame(layar_kartu([
-        f"{BOLD}{fg(EMAS)}Menganalisis permainan...{RESET}",
+        f"{BOLD}{fg(EMAS)}{tr('Analyzing game...', 'Menganalisis permainan...')}{RESET}",
         "",
-        f"{fg(TEKS)}Menilai setiap langkah seperti aplikasi catur besar.{RESET}",
-        f"{fg(TEKS_REDUP)}Mesin: {mesin}. Mohon tunggu sebentar.{RESET}",
-    ], "Ulasan"))
+        f"{fg(TEKS)}{tr('Rating every move like a top chess app.', 'Menilai setiap langkah seperti aplikasi catur besar.')}{RESET}",
+        f"{fg(TEKS_REDUP)}{tr('Engine', 'Mesin')}: {mesin}. {tr('Please wait a moment.', 'Mohon tunggu sebentar.')}{RESET}",
+    ], tr("Review", "Ulasan")))
 
 def bangun_header_dasar(kol, judul=""):
     kiri = f" {BOLD}{fg(AKSEN)}●{NOBOLD}{RESET} {BOLD}{fg(TEKS)}CaturCLI{NOBOLD}{RESET}"
@@ -1068,9 +1091,9 @@ def pesan_sementara(judul, isi, tipe='warn'):
     konten = [f"{BOLD}{fg(warna)}{judul}{RESET}", ""]
     for b in bungkus_teks(isi, W - 4):
         konten.append(f"{fg(TEKS)}{b}{RESET}")
-    konten += ["", f"{fg(TEKS_REDUP)}Ketuk layar atau tekan tombol apa saja untuk kembali{RESET}"]
+    konten += ["", f"{fg(TEKS_REDUP)}{tr('Tap the screen or press any key to go back', 'Ketuk layar atau tekan tombol apa saja untuk kembali')}{RESET}"]
     TOMBOL_LAYAR = []
-    tulis_frame(layar_kartu(konten, "Info"))
+    tulis_frame(layar_kartu(konten, tr("Info", "Info")))
     baca_input_event()
 
 def pilih_opsi(judul, ket, opsi, aktif=0, petunjuk=""):
@@ -1103,9 +1126,9 @@ def pilih_opsi(judul, ket, opsi, aktif=0, petunjuk=""):
             kotak.append((x0, x0 + W - 1, y1, len(lines), i))
         lines.append("")
         y = len(lines) + 1
-        lines.append(pad + _baris_tombol([("KEMBALI", 'kembali', PANEL_BG2)], x0, y))
+        lines.append(pad + _baris_tombol([(tr("BACK", "KEMBALI"), 'kembali', PANEL_BG2)], x0, y))
         lines.append(pad + f"{fg(TEKS_REDUP)}"
-                     f"{potong(petunjuk or 'Ketuk pilihan, atau ↑↓ + Enter / angka. Esc kembali.', W)}{RESET}")
+                     f"{potong(petunjuk or tr('Tap an option, or use ↑↓ + Enter / a number. Esc to go back.', 'Ketuk pilihan, atau ↑↓ + Enter / angka. Esc kembali.'), W)}{RESET}")
         tulis_frame(lines)
         tipe, nilai = baca_input_event()
 
@@ -1131,60 +1154,99 @@ def pilih_opsi(judul, ket, opsi, aktif=0, petunjuk=""):
                     return opsi[i][0]
 
 def pilih_warna():
-    return pilih_opsi("Warna Bidak", "Pilih sisi yang ingin kamu mainkan.", [
-        ('putih', "PUTIH", "Kamu melangkah dulu — bidak putih di bawah"),
-        ('hitam', "HITAM", "Bot PUTIH melangkah dulu — papan diputar"),
-        ('acak',  "ACAK",  "Adil & acak — putih atau hitam dipilih untukmu"),
+    return pilih_opsi(
+        tr("Piece Color", "Warna Bidak"),
+        tr("Choose the side you want to play.", "Pilih sisi yang ingin kamu mainkan."), [
+        ('putih', tr("WHITE", "PUTIH"),
+         tr("You move first — white pieces are at the bottom",
+            "Kamu melangkah dulu — bidak putih di bawah")),
+        ('hitam', tr("BLACK", "HITAM"),
+         tr("White bot moves first — the board is flipped",
+            "Bot PUTIH melangkah dulu — papan diputar")),
+        ('acak', tr("RANDOM", "ACAK"),
+         tr("Fair and random — white or black is chosen for you",
+            "Adil & acak — putih atau hitam dipilih untukmu")),
     ])
 
 def pilih_waktu_room():
-    return pilih_opsi("Waktu Online", "Jam hanya berjalan saat giliranmu.", [
-        (3, "3 MENIT", "Blitz — cepat dan menegangkan"),
-        (5, "5 MENIT", "Seimbang — pilihan paling umum"),
-        (10, "10 MENIT", "Klasik — cukup waktu untuk berpikir"),
+    return pilih_opsi(
+        tr("Online Time Control", "Waktu Online"),
+        tr("The clock only runs on your turn.", "Jam hanya berjalan saat giliranmu."), [
+        (3, tr("3 MINUTES", "3 MENIT"),
+         tr("Blitz — fast and tense", "Blitz — cepat dan menegangkan")),
+        (5, tr("5 MINUTES", "5 MENIT"),
+         tr("Balanced — the most popular choice", "Seimbang — pilihan paling umum")),
+        (10, tr("10 MINUTES", "10 MENIT"),
+         tr("Classical — plenty of time to think", "Klasik — cukup waktu untuk berpikir")),
     ], aktif=1)
+
+def pilih_bahasa():
+    hasil = pilih_opsi(
+        tr("Language", "Bahasa"),
+        tr("Choose the display language for the app.",
+           "Pilih bahasa tampilan aplikasi."), [
+        ('en', "English",
+         tr("Default language", "Bahasa bawaan")),
+        ('id', "Bahasa Indonesia",
+         tr("Indonesian language", "Bahasa Indonesia")),
+    ], aktif=0 if kode_bahasa() == 'en' else 1)
+    if hasil:
+        simpan_bahasa(hasil)
+    return hasil
 
 def tengah(s, lebar):
     sisa = max(0, lebar - panjang_terlihat(s))
     kiri = sisa // 2
     return " " * kiri + s + " " * (sisa - kiri)
 
-HALAMAN_PINTASAN = [
-    ("Permainan", [("Klik / Enter", "pilih bidak lalu kotak tujuan"),
-                   ("← ↑ ↓ →", "gerak kursor papan"),
-                   ("U", "undo (lawan bot)"),
-                   ("R", "ulang · ulasan setelah selesai"),
-                   ("N", "main lagi (setelah selesai)"),
-                   ("T", "ganti tema"),
-                   ("M / Q", "kembali ke menu / keluar")]),
-    ("Menu", [("↑ ↓ / W S", "pilih mode"),
-              ("Enter", "jalankan (atau Mulai)"),
-              ("1 2 3", "bot EASY / MED / HARD"),
-              ("4 / 5", "buat / masuk room"),
-              ("T", "ganti tema"),
-              ("Q", "keluar")]),
-    ("Ulasan", [("←/→ / A/D", "putar langkah"),
-                ("R", "kembali ke awal"),
-                ("T", "ganti tema"),
-                ("Panah hijau", "saran langkah terbaik"),
-                ("M / Esc", "kembali")]),
-    ("Layar sentuh", [("Ketuk", "papan, menu, tombol"),
-                      ("Keyboard", "ketik nama & kode"),
-                      ("", "tanpa keyboard layar"),
-                      ("Tema", "tombol TEMA")]),
-]
+def halaman_pintasan():
+    return [
+        (tr("Gameplay", "Permainan"), [
+            (tr("Click / Enter", "Klik / Enter"), tr("select a piece, then a destination square", "pilih bidak lalu kotak tujuan")),
+            ("← ↑ ↓ →", tr("move the board cursor", "gerak kursor papan")),
+            ("U", tr("undo (vs bot)", "undo (lawan bot)")),
+            ("R", tr("restart · review after the game", "ulang · ulasan setelah selesai")),
+            ("N", tr("play again (after the game)", "main lagi (setelah selesai)")),
+            ("T", tr("change theme", "ganti tema")),
+            ("L", tr("change language", "ganti bahasa")),
+            ("M / Q", tr("back to menu / quit", "kembali ke menu / keluar")),
+        ]),
+        (tr("Menu", "Menu"), [
+            ("↑ ↓ / W S", tr("choose a mode", "pilih mode")),
+            ("Enter", tr("start (or press Start)", "jalankan (atau Mulai)")),
+            ("1 2 3", tr("bot EASY / MEDIUM / HARD", "bot EASY / MED / HARD")),
+            ("4 / 5", tr("create / join a room", "buat / masuk room")),
+            ("T", tr("change theme", "ganti tema")),
+            ("L", tr("change language", "ganti bahasa")),
+            ("Q", tr("quit", "keluar")),
+        ]),
+        (tr("Review", "Ulasan"), [
+            ("←/→ / A/D", tr("step through moves", "putar langkah")),
+            ("R", tr("jump back to the start", "kembali ke awal")),
+            ("T", tr("change theme", "ganti tema")),
+            (tr("Green arrow", "Panah hijau"), tr("best move suggestion", "saran langkah terbaik")),
+            ("M / Esc", tr("go back", "kembali")),
+        ]),
+        (tr("Touchscreen", "Layar sentuh"), [
+            (tr("Tap", "Ketuk"), tr("board, menu, buttons", "papan, menu, tombol")),
+            ("Keyboard", tr("type names and room codes", "ketik nama & kode")),
+            ("", tr("no on-screen keyboard", "tanpa keyboard layar")),
+            (tr("Theme", "Tema"), tr("THEME button", "tombol TEMA")),
+        ]),
+    ]
 
 def tampilkan_pintasan():
     global TOMBOL_LAYAR
     i = 0
-    n = len(HALAMAN_PINTASAN)
+    halaman = halaman_pintasan()
+    n = len(halaman)
     while True:
         TOMBOL_LAYAR = []
         kol, baris = shutil.get_terminal_size((100, 35))
         W, x0 = lebar_kartu(66)
         pad = " " * (x0 - 1)
-        judul, daftar = HALAMAN_PINTASAN[i]
-        lines = [bangun_header_dasar(kol, f"Pintasan · {i + 1}/{n}"), "",
+        judul, daftar = halaman[i]
+        lines = [bangun_header_dasar(kol, tr(f"Shortcuts · {i + 1}/{n}", f"Pintasan · {i + 1}/{n}")), "",
                  pad + isi_panel(f"  {BOLD}{fg(AKSEN)}{judul.upper()}{NOBOLD}", W),
                  pad + isi_panel("", W)]
         lebar_kunci = min(18, max(len(k) for k, _ in daftar) + 2)
@@ -1196,8 +1258,8 @@ def tampilkan_pintasan():
         y = len(lines) + 1
         lines.append(pad + _baris_tombol([("◀", 'p_sebelum', PANEL_BG2),
                                           ("▶", 'p_sesudah', AKSEN),
-                                          ("TUTUP", 'p_tutup', PANEL_BG2)], x0, y))
-        lines.append(pad + f"{fg(TEKS_REDUP)}{potong('←/→ ganti halaman · Esc atau ketuk TUTUP', W)}{RESET}")
+                                          (tr("CLOSE", "TUTUP"), 'p_tutup', PANEL_BG2)], x0, y))
+        lines.append(pad + f"{fg(TEKS_REDUP)}{potong(tr('←/→ change page · Esc or tap CLOSE', '←/→ ganti halaman · Esc atau ketuk TUTUP'), W)}{RESET}")
         tulis_frame(lines)
         tipe, nilai = baca_input_event()
         aksi = cek_tombol(*nilai) if tipe == 'MOUSE' else None

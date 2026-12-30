@@ -1,3 +1,5 @@
+from .i18n import tr
+
 GAYA_BOT = {
     1: {
         "nama": "Santai",
@@ -397,7 +399,9 @@ BUKU_PUTIH = {1: _PUTIH_EASY, 2: _PUTIH_MEDIUM, 3: _PUTIH_HARD}
 SEMUA_BARIS = _EASY + _MEDIUM + _HARD + _PUTIH_EASY + _PUTIH_MEDIUM + _PUTIH_HARD
 
 def nama_gaya(level):
-    return GAYA_BOT.get(level, GAYA_BOT[2])["nama"]
+    nama = GAYA_BOT.get(level, GAYA_BOT[2])["nama"]
+    return tr({'Santai': 'Casual', 'Klasik': 'Classic',
+               'Taktis': 'Tactical'}.get(nama, nama), nama)
 
 def kandidat_buku(level, langkah_uci, sisi='hitam'):
     riwayat = tuple(str(x).lower() for x in langkah_uci)

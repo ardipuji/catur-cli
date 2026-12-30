@@ -50,6 +50,7 @@
 | 🧠 | **Machine Learning** | Learns from bot and online games in pure Python — no NumPy or scikit-learn. |
 | ⚡ | **Headless training** | `--train` runs bot-vs-bot games to enrich the training data. |
 | 🎨 | **Responsive TUI** | Adapts to terminal size, includes a mini mode for narrow screens, and supports mouse and touchscreens. |
+| 🌐 | **Bilingual UI** | English (default) and Bahasa Indonesia, switchable from the bottom-right menu next to `?` or with `L`. |
 | 🔄 | **Automatic updates** | Update/Cancel/Restart popup when a new release is available on PyPI. |
 
 ---
@@ -59,6 +60,12 @@
 ```bash
 python -m pip install --upgrade pip
 pip install catur-cli
+```
+
+To upgrade an existing installation and bypass a stale pip cache:
+
+```bash
+python -m pip install --upgrade --no-cache-dir catur-cli
 ```
 
 The `catur` command is available as an alias for `catur-cli`.
@@ -86,6 +93,7 @@ The main menu contains bot mode, create online room, join room, theme/icon setti
 
 - **Desktop** — click a menu item to select it, then press `Enter` or click **Start**.
 - **Touchscreen** — a single tap continues directly to the selected mode.
+- **Language** — use the language button at the bottom-right next to `?` (or press `L`) to switch between English (default) and Bahasa Indonesia. The choice is saved automatically.
 
 ---
 
@@ -153,6 +161,7 @@ Stop with `Ctrl+C`; models from completed games are still saved.
 | Review after game ends | `R` | **Review** button |
 | Play again | `N` | **Play again** button |
 | Theme / icons | `T` / `I` | **Theme** / **Icons** buttons |
+| Language (English / Indonesian) | `L` | Language button next to `?` |
 | Shortcuts / menu / quit | `?` / `M` / `Q` | Corresponding buttons |
 
 **Inside review:** arrow keys or `A`/`D` step through moves, `HOME`/`END` or `R`/`E` jump to the start/end, `T`/`I` switch themes/icons, and `M`/`Q`/`Esc` exits.
@@ -166,13 +175,19 @@ When entering the main menu, the app checks PyPI for the latest `catur-cli` rele
 - **Update** — downloads and installs the new version with a progress bar, then **Restart** relaunches the app.
 - **Cancel** — closes the popup and does not offer that version again.
 
+The updater runs pip with `--no-cache-dir` and verifies the installed version after updating. If a manual upgrade still reports an older version, bypass the pip cache with:
+
+```bash
+python -m pip install --upgrade --no-cache-dir catur-cli
+```
+
 Disable automatic checks with `CATUR_CLI_NO_UPDATE=1`.
 
 ---
 
 ### 🔐 Data & Privacy
 
-Local data is stored in `~/.catur-cli` (can be moved with `CATUR_CLI_HOME`): player name, skipped versions, ML model, and training history.
+Local data is stored in `~/.catur-cli` (can be moved with `CATUR_CLI_HOME`): player name, language preference, skipped versions, ML model, and training history.
 
 - Update checks only request release metadata from PyPI.
 - When online, room data and player names are sent to Firebase.
@@ -203,6 +218,8 @@ Local data is stored in `~/.catur-cli` (can be moved with `CATUR_CLI_HOME`): pla
 ### 📝 Changelog
 
 See [CHANGELOG.md](https://github.com/ardipuji/catur-cli/blob/main/CHANGELOG.md) for the full list of changes.
+
+**v2.4.21** — Added a bilingual UI (English default, Indonesian option) and hardened updates against stale pip caches.
 
 **v2.4.20** — Fixed README screenshot rendering on GitHub/PyPI, cleaned up optional imports, and obfuscated the public Firebase API key in the source.
 

@@ -22,6 +22,8 @@ from .tui import (
     potong, terjemahkan_input, tulis_frame,
 )
 
+from .i18n import tr
+
 from . import ml as ml_mod
 from . import review as review_mod
 
@@ -41,10 +43,26 @@ RATING_ULASAN = {
 }
 
 FRASA_ULASAN = {
+    'brilliant': 'brilliant move', 'great': 'great move', 'book': 'book move',
+    'best': 'best move', 'excellent': 'excellent', 'good': 'good move',
+    'inaccuracy': 'inaccuracy', 'mistake': 'mistake', 'blunder': 'blunder',
+}
+
+FRASA_ULASAN_ID = {
     'brilliant': 'langkah brilian', 'great': 'langkah hebat', 'book': 'langkah buku',
     'best': 'langkah terbaik', 'excellent': 'sangat bagus', 'good': 'langkah bagus',
     'inaccuracy': 'kurang akurat', 'mistake': 'kesalahan', 'blunder': 'blunder',
 }
+
+NAMA_RATING_ID = {
+    'brilliant': 'BRILIAN', 'great': 'HEBAT', 'book': 'BUKU', 'best': 'TERBAIK',
+    'excellent': 'SANGAT BAGUS', 'good': 'BAGUS', 'inaccuracy': 'KURANG AKURAT',
+    'mistake': 'KESALAHAN', 'blunder': 'BLUNDER',
+}
+
+def nama_rating(kode):
+    _, nama, _, _ = RATING_ULASAN.get(kode, RATING_ULASAN['good'])
+    return tr(nama, NAMA_RATING_ID.get(kode, nama))
 
 KODE_TITIK = ('brilliant', 'great', 'inaccuracy', 'mistake', 'blunder')
 
@@ -57,9 +75,9 @@ def kotak_ikon(kode):
     return f"{bg(warna)}{BOLD}{fg(warna_fg)}{tui.ikon_piksel(kode)[0]}{NOBOLD}{RESET}"
 
 def chip_rating(kode):
-    _, nama, warna, warna_fg = RATING_ULASAN.get(kode, RATING_ULASAN['good'])
+    _, _, warna, warna_fg = RATING_ULASAN.get(kode, RATING_ULASAN['good'])
     return (f"{bg(warna)}{BOLD}{fg(warna_fg)}{tui.ikon_piksel(kode)[0]}"
-            f"{nama} {NOBOLD}{RESET}")
+            f"{nama_rating(kode)} {NOBOLD}{RESET}")
 
 class Ulasan:
     def __init__(self, sesi, progress=None):
@@ -97,7 +115,7 @@ def sesi_pratinjau(u, sebelum=False):
         jejak = {(urai[0], urai[1]), (urai[2], urai[3])}
     f = SimpleNamespace(
         mode=u.mode, warna_kamu=u.warna_kamu, nama_lawan=u.nama_lawan,
-        level=1, nama_level="ULASAN", kode_room=None, id_pemain=None,
+        level=1, nama_level=tr("REVIEW", "ULASAN"), kode_room=None, id_pemain=None,
         riwayat=u.riwayat[:u.indeks], tangkap_putih=list(snap['tp']),
         tangkap_hitam=list(snap['th']), giliran='selesai', selesai=True,
         pemenang=None, batas_menit=0, sisa_putih=0.0, sisa_hitam=0.0,
@@ -105,7 +123,7 @@ def sesi_pratinjau(u, sebelum=False):
         skak_pos=hitung_skak_pos(), pakai_kursor=False, kursor=(7, 4),
         tertunda=None, undo=[], revisi=0,
     )
-    f.status = ("Ulasan permainan", 'info')
+    f.status = (tr("Game review", "Ulasan permainan"), 'info')
     f.status_sebelum = f.status
     return f
 
@@ -168,9 +186,10 @@ def _panah_koreksi(r):
 def _info_ulasan(u):
     r = u.rating_aktif()
     if not r:
-        return " Awal permainan — tekan → untuk mulai.", None
-    by = "PUTIH" if r['oleh'] == 'putih' else "HITAM"
-    return (f" {fg(TEKS_REDUP)}Langkah {RESET}{BOLD}{fg(TEKS)}"
+        return tr(" Start of game — press → to start.",
+                  " Awal permainan — tekan → untuk mulai."), None
+    by = tr("WHITE", "PUTIH") if r['oleh'] == 'putih' else tr("BLACK", "HITAM")
+    return (f" {fg(TEKS_REDUP)}{tr('Move ', 'Langkah ')}{RESET}{BOLD}{fg(TEKS)}"
             f"{u.indeks}/{u.total}{RESET}  {fg(TEKS_REDUP)}· {by}{RESET}",
             r)
 
@@ -240,7 +259,7 @@ def mainkan_ulasan(sesi):
         u = getattr(sesi, '_ulasan_cache', None)
         if u is None:
             tui.TOMBOL_LAYAR = []
-            progres = {'persen': 0, 'status': 'Menyiapkan...', 'selesai': False,
+            progres = {'persen': 0, 'status': tr('Preparing...', 'Menyiapkan...'), 'selesai': False,
                        'ok': True, 'pesan': None, 'ulasan': None}
             def _worker_analisis():
                 try:
@@ -248,10 +267,11 @@ def mainkan_ulasan(sesi):
                         if total and total > 0:
                             pct = int(done / total * 95)
                             _set_progres(progres, pct,
-                                         f"Menilai langkah {done}/{total}...")
+                                         tr(f"Rating move {done}/{total}...",
+                                            f"Menilai langkah {done}/{total}..."))
                     u_baru = Ulasan(sesi, progress=_cb)
                     progres['ulasan'] = u_baru
-                    _set_progres(progres, 100, "Selesai")
+                    _set_progres(progres, 100, tr("Done", "Selesai"))
                     progres['ok'] = True
                 except Exception as e:
                     progres['ok'] = False
@@ -268,38 +288,40 @@ def mainkan_ulasan(sesi):
                 elif not selesai and target >= 95:
                     tayang = min(99.0, tayang + 0.08)
                 persen = int(tayang)
-                status = str(progres.get('status') or 'Menyiapkan...')
+                status = str(progres.get('status') or tr('Preparing...', 'Menyiapkan...'))
                 W, _ = lebar_kartu(62)
                 dalam = W - 2
                 lebar_bar = max(6, dalam - 8)
                 baris_bar = (f"  {_bar_progres(persen, lebar_bar)} "
                              f"{BOLD}{fg(TEKS)}{persen:>3}%{NOBOLD}{RESET}")
-                mesin = "mesin Python bawaan"
+                mesin = tr("built-in Python engine", "mesin Python bawaan")
                 isi = [
-                    f"{BOLD}{fg(EMAS)}Menganalisis permainan...{RESET}",
+                    f"{BOLD}{fg(EMAS)}{tr('Analyzing game...', 'Menganalisis permainan...')}{RESET}",
                     "",
-                    f"{fg(TEKS)}Menilai setiap langkah seperti aplikasi catur besar.{RESET}",
-                    f"{fg(TEKS_REDUP)}Mesin: {mesin}. Mohon tunggu sebentar.{RESET}",
+                    f"{fg(TEKS)}{tr('Rating every move like a top chess app.', 'Menilai setiap langkah seperti aplikasi catur besar.')}{RESET}",
+                    f"{fg(TEKS_REDUP)}{tr(f'Engine: {mesin}. Please wait a moment.', f'Mesin: {mesin}. Mohon tunggu sebentar.')}{RESET}",
                     "",
                     f"{fg(TEKS)}{potong(status, max(8, dalam - 4))}{RESET}",
                     "",
                     baris_bar,
                     "",
                 ]
-                tulis_frame(layar_kartu(isi, "Ulasan", lebar_maks=62))
+                tulis_frame(layar_kartu(isi, tr("Review", "Ulasan"), lebar_maks=62))
                 if selesai:
                     time.sleep(0.3)
                     break
                 baca_input_event(timeout=0.08)
             if not progres.get('ok'):
-                sesi.set(progres.get('pesan') or "Gagal menganalisis permainan ini. Coba lagi.", 'bad')
+                sesi.set(progres.get('pesan') or tr("Failed to analyze this game. Try again.",
+                                                                 "Gagal menganalisis permainan ini. Coba lagi."), 'bad')
                 return
             u = progres['ulasan']
             sesi._ulasan_cache = u
         if u.total <= 0:
-            sesi.set("Belum ada langkah yang bisa diulas.", 'warn')
+            sesi.set(tr("No moves to review yet.", "Belum ada langkah yang bisa diulas."), 'warn')
             return
-        sesi.set("Mode ulasan — putar langkah dengan ←/→.", 'info')
+        sesi.set(tr("Review mode — step through moves with ←/→.",
+                    "Mode ulasan — putar langkah dengan ←/→."), 'info')
         while True:
             render_ulasan(u)
             tipe, nilai = terjemahkan_input(*baca_input_event())
@@ -462,16 +484,19 @@ def bar_nilai_lebar(eval_putih, lebar):
 
 def tombol_ulasan(lebar_bawah):
     if lebar_bawah >= 56:
-        nav = [("◀ SEBELUM", 'ul_sebelum', AKSEN), ("SESUDAH ▶", 'ul_sesudah', AKSEN)]
+        nav = [(tr("◀ PREV", "◀ SEBELUM"), 'ul_sebelum', AKSEN),
+               (tr("NEXT ▶", "SESUDAH ▶"), 'ul_sesudah', AKSEN)]
     else:
         nav = [("◀", 'ul_sebelum', AKSEN), ("▶", 'ul_sesudah', AKSEN)]
     if lebar_bawah >= 56:
-        utilitas = [("AWAL", 'ul_awal', PANEL_BG2), ("AKHIR", 'ul_akhir', PANEL_BG2),
-                    ("TEMA", 'tema', PANEL_BG2),
+        utilitas = [(tr("START", "AWAL"), 'ul_awal', PANEL_BG2),
+                    (tr("END", "AKHIR"), 'ul_akhir', PANEL_BG2),
+                    (tr("THEME", "TEMA"), 'tema', PANEL_BG2),
                     ("MENU", 'menu', EMAS)]
     else:
-        utilitas = [("AWAL", 'ul_awal', PANEL_BG2), ("AKHIR", 'ul_akhir', PANEL_BG2),
-                    ("TEMA", 'tema', PANEL_BG2), ("MENU", 'menu', EMAS)]
+        utilitas = [(tr("START", "AWAL"), 'ul_awal', PANEL_BG2),
+                    (tr("END", "AKHIR"), 'ul_akhir', PANEL_BG2),
+                    (tr("THEME", "TEMA"), 'tema', PANEL_BG2), ("MENU", 'menu', EMAS)]
     return nav + utilitas
 
 def layout_ulasan():
@@ -496,7 +521,8 @@ def _status_ulasan(u, lebar):
         teks = f"{l1}  {chip_rating(r['kode'])}"
         if u.saran:
             nota = u.riwayat[u.indeks - 1]
-            for ket in (f"  saran sebelum {nota}", "  (saran)", " saran"):
+            for ket in (tr(f"  suggestion before {nota}", f"  saran sebelum {nota}"),
+                        tr("  (suggestion)", "  (saran)"), tr(" suggestion", " saran")):
                 if panjang_terlihat(teks + ket) <= lebar:
                     teks += f"{NOBOLD}{fg(EMAS)}{ket}"
                     break
@@ -567,10 +593,10 @@ def _tabel_ringkasan(u, lebar):
         return (f"{fg(TEKS)}{label:<{lebar_nama}}{kiri}{sela}{tengah}{sela}"
                 f"{kanan}{RESET}")
 
-    kepala = deret("", f"{BOLD}{fg(TEKS)}{'Putih':^5}", " " * 3,
-                   f"{'Hitam':^5}{NOBOLD}")
+    kepala = deret("", f"{BOLD}{fg(TEKS)}{tr('White', 'Putih'):^5}", " " * 3,
+                   f"{tr('Black', 'Hitam'):^5}{NOBOLD}")
     akurasi = deret(
-        "Akurasi",
+        tr("Accuracy", "Akurasi"),
         f"{bg((235, 235, 235))}{BOLD}{fg((20, 20, 20))}"
         f"{_angka_akurasi(u.akurasi_putih):^5}{NOBOLD}{RESET}",
         " " * 3,
@@ -580,7 +606,7 @@ def _tabel_ringkasan(u, lebar):
     for kode, (_, nama, warna, _) in RATING_ULASAN.items():
         sisi = [jumlah.get((kode, w), 0) for w in ('putih', 'hitam')]
         angka = [f"{BOLD}{fg(warna if n else TEKS_REDUP)}{n:^5}{NOBOLD}" for n in sisi]
-        daftar.append((any(sisi), deret(nama.capitalize(), angka[0],
+        daftar.append((any(sisi), deret(nama_rating(kode).capitalize(), angka[0],
                                         kotak_ikon(kode), angka[1])))
     return kepala, akurasi, daftar
 
@@ -596,24 +622,26 @@ def _isi_ringkasan(u, lebar, tinggi, x0, y0):
     grafik = grafik_nilai(u, lebar, tinggi_grafik)
     sisa -= len(grafik)
     jeda = [[""] if sisa > i else [] for i in range(3)]
-    isi = ([f"{BOLD}{fg(AKSEN)}ULASAN PERMAINAN{NOBOLD}{RESET}"] + jeda[2] + grafik
+    isi = ([f"{BOLD}{fg(AKSEN)}{tr('GAME REVIEW', 'ULASAN PERMAINAN')}{NOBOLD}{RESET}"] + jeda[2] + grafik
            + jeda[0] + [kepala, akurasi] + rincian + jeda[1])
-    tombol = [(f"{'▶ MULAI ULASAN':^{lebar - 2}}", 'ul_sesudah', (129, 182, 76))]
+    label_mulai = tr('▶ START REVIEW', '▶ MULAI ULASAN')
+    tombol = [(f"{label_mulai:^{lebar - 2}}", 'ul_sesudah', (129, 182, 76))]
     isi.append(_baris_tombol(tombol, x0, y0 + len(isi)))
     return isi
 
 def _isi_langkah(u, r, lebar, tinggi):
     kode = r['kode'] if r['kode'] in RATING_ULASAN else 'good'
     warna = RATING_ULASAN[kode][2]
-    frasa = FRASA_ULASAN[kode]
+    frasa = tr(FRASA_ULASAN[kode], FRASA_ULASAN_ID[kode])
     nota = u.riwayat[u.indeks - 1]
     nilai = _chip_nilai(r.get('eval_putih', 0.0))
-    by = "Putih" if r['oleh'] == 'putih' else "Hitam"
-    judul = (f"{BOLD}{fg(AKSEN)}ULASAN{NOBOLD}{RESET}  "
+    by = tr("White", "Putih") if r['oleh'] == 'putih' else tr("Black", "Hitam")
+    judul = (f"{BOLD}{fg(AKSEN)}{tr('REVIEW', 'ULASAN')}{NOBOLD}{RESET}  "
              f"{fg(TEKS_REDUP)}{by} · {u.indeks}/{u.total}{RESET}")
 
     awal = f"{kotak_ikon(kode)} {BOLD}{fg(TEKS)}{nota}{NOBOLD}{RESET}"
-    ekor = f"{fg(TEKS_REDUP)}adalah {BOLD}{fg(warna)}{frasa}{NOBOLD}{RESET}"
+    ekor = (f"{fg(TEKS_REDUP)}{tr('is ', 'adalah ')}{BOLD}{fg(warna)}{frasa}"
+            f"{NOBOLD}{RESET}")
     satu = f"{awal} {ekor}"
     if panjang_terlihat(satu) + panjang_terlihat(nilai) < lebar:
         kartu = [satu]
@@ -627,11 +655,11 @@ def _isi_langkah(u, r, lebar, tinggi):
     terbaik = str(r.get('best', ''))
     saran = []
     if terbaik and terbaik != nota and kode not in ('brilliant', 'great', 'book', 'best'):
-        saran = [f"{kotak_ikon('best')} {fg(TEKS_REDUP)}Terbaik: {BOLD}{fg(TEKS)}"
+        saran = [f"{kotak_ikon('best')} {fg(TEKS_REDUP)}{tr('Best: ', 'Terbaik: ')}{BOLD}{fg(TEKS)}"
                  f"{potong(terbaik, lebar - 14)}{NOBOLD}{RESET}"]
     ide = []
     if r.get('ide'):
-        ide = [f"{fg(TEKS_REDUP)}Ide: {fg(TEKS)}{potong(r['ide'], lebar - 5)}{RESET}"]
+        ide = [f"{fg(TEKS_REDUP)}{tr('Idea: ', 'Ide: ')}{fg(TEKS)}{potong(r['ide'], lebar - 5)}{RESET}"]
 
     sisa = tinggi - 1 - len(kartu)
     pendek = uraian[:max(0, min(2, sisa))]
@@ -661,7 +689,7 @@ def _isi_langkah(u, r, lebar, tinggi):
         isi += [""] + grafik_nilai(u, lebar, tinggi_grafik)
     if pakai_daftar:
         lebar_nota = max(4, min(9, (lebar - 15) // 2))
-        isi += ["", f"{BOLD}{fg(AKSEN)}LANGKAH{NOBOLD}{RESET}"]
+        isi += ["", f"{BOLD}{fg(AKSEN)}{tr('MOVES', 'LANGKAH')}{NOBOLD}{RESET}"]
         isi += baris_riwayat_ulasan(u, sisa + 1, lebar_nota)
     return isi
 
@@ -699,11 +727,12 @@ def bangun_frame_ulasan(u, sembunyi=()):
         a = u.akurasi_putih if putih else u.akurasi_hitam
         if a is None:
             return ""
-        return f"{fg(TEKS_REDUP)}Akurasi {BOLD}{fg(TEKS)}{a}%{NOBOLD}{RESET}"
+        return f"{fg(TEKS_REDUP)}{tr('Accuracy ', 'Akurasi ')}{BOLD}{fg(TEKS)}{a}%{NOBOLD}{RESET}"
 
     garis = [bangun_header(
-        f, kol, sub="Ulasan permainan",
-        kanan=f"{fg(TEKS_REDUP)}Langkah {BOLD}{fg(TEKS)}{u.indeks}/{u.total}{NOBOLD}{RESET}")]
+        f, kol, sub=tr("Game review", "Ulasan permainan"),
+        kanan=(f"{fg(TEKS_REDUP)}{tr('Move ', 'Langkah ')}{BOLD}{fg(TEKS)}"
+               f"{u.indeks}/{u.total}{NOBOLD}{RESET}"))]
 
     kiri = [bar_pemain(f, terbalik, L.bw, kanan=teks_akurasi(terbalik), nama_lawan=lawan)]
     kiri += bangun_papan(f, sembunyi, panah=panah, lencana=lencana)
@@ -726,15 +755,15 @@ def bangun_frame_ulasan(u, sembunyi=()):
         garis.append(pad + _status_ulasan(u, lebar_bawah))
     sisa = baris_layar - len(garis) - len(baris_tombol)
     if L.nama == 'tegak' and sisa > 0:
-        teks_nilai = (f" {fg(TEKS_REDUP)}Nilai {BOLD}{fg(TEKS)}{nilai_teks}"
+        teks_nilai = (f" {fg(TEKS_REDUP)}{tr('Eval ', 'Nilai ')}{BOLD}{fg(TEKS)}{nilai_teks}"
                       f"{NOBOLD}{RESET} ")
         lebar_bar = max(4, lebar_bawah - panjang_terlihat(teks_nilai) - 2)
         ekstra = [teks_nilai + bar_nilai_lebar(eval_putih, lebar_bar) + RESET]
         if r:
             ekstra += [
                 f" {fg(TEKS_REDUP)}{r['penjelasan']}{RESET}",
-                f" {fg(TEKS_REDUP)}Ide: {RESET}{fg(TEKS)}{r.get('ide', '')}{RESET}",
-                f" {fg(TEKS_REDUP)}Terbaik: {RESET}{BOLD}{fg(TEKS)}{r['best']}{NOBOLD}",
+                f" {fg(TEKS_REDUP)}{tr('Idea: ', 'Ide: ')}{RESET}{fg(TEKS)}{r.get('ide', '')}{RESET}",
+                f" {fg(TEKS_REDUP)}{tr('Best: ', 'Terbaik: ')}{RESET}{BOLD}{fg(TEKS)}{r['best']}{NOBOLD}",
             ]
         for e in ekstra[:sisa]:
             garis.append(pad + isi_panel(e, lebar_bawah))
@@ -742,9 +771,10 @@ def bangun_frame_ulasan(u, sembunyi=()):
         y = len(garis) + 1
         garis.append(pad + isi_ke(_baris_tombol(row, L.x0, y), lebar_bawah))
     if baris_layar - len(garis) >= 1:
-        hint = '←/→ atau A/D putar · R ringkasan · T tema · M menu'
+        hint = tr('←/→ or A/D to step · R summary · T theme · M menu',
+                  '←/→ atau A/D putar · R ringkasan · T tema · M menu')
         if panah:
-            tambahan = ' · Panah hijau = langkah terbaik'
+            tambahan = tr(' · Green arrow = best move', ' · Panah hijau = langkah terbaik')
             if panjang_terlihat(hint + tambahan) <= lebar_bawah:
                 hint += tambahan
         garis.append(pad + f"{fg(TEKS_REDUP)}{potong(hint, lebar_bawah)}{RESET}")

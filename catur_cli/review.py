@@ -1,5 +1,7 @@
 import math
 
+from .i18n import nama_bidak, tr
+
 from . import ml as ml_mod
 from . import opening as opening_mod
 from . import review_engine as review_engine_mod
@@ -175,7 +177,7 @@ def _ide_langkah(state_sebelum, state_sesudah, urai, putih, nota):
         pulihkan_state(state_sebelum)
         bidak = papan[r1][c1]
         jenis = bidak.lower()
-        nama = NAMA_BIDAK.get(jenis, 'Bidak')
+        nama = nama_bidak(jenis)
         target = papan[r2][c2]
         captured = target
         if jenis == 'p' and c1 != c2 and target == '.':
@@ -183,20 +185,25 @@ def _ide_langkah(state_sebelum, state_sesudah, urai, putih, nota):
         nota_s = str(nota or '')
 
         if nota_s.endswith('#'):
-            ide.append("Skakmat! Permainan langsung berakhir")
+            ide.append(tr("Checkmate! The game ends immediately",
+                          "Skakmat! Permainan langsung berakhir"))
         elif nota_s.endswith('+'):
-            ide.append("Memberi skak kepada raja lawan")
+            ide.append(tr("Giving check to the enemy king",
+                          "Memberi skak kepada raja lawan"))
 
         if captured != '.':
-            ide.append(f"Merebut {NAMA_BIDAK.get(captured.lower(), 'bidak')} di {tujuan}")
+            ide.append(tr(f"Capturing {nama_bidak(captured.lower())} on {tujuan}",
+                          f"Merebut {nama_bidak(captured.lower())} di {tujuan}"))
 
         if jenis == 'p' and r2 in (0, 7):
-            nama_promosi = NAMA_BIDAK.get(str(promosi).lower(), 'Menteri')
-            ide.append(f"Promosi pion menjadi {nama_promosi}")
+            nama_promosi = nama_bidak(promosi or 'q')
+            ide.append(tr(f"Promoting the pawn to {nama_promosi}",
+                          f"Promosi pion menjadi {nama_promosi}"))
 
         if jenis == 'k' and abs(c2 - c1) == 2:
-            sisi = "sayap raja" if c2 == 6 else "sayap menteri"
-            ide.append(f"Rokade {sisi}: raja aman & benteng aktif")
+            sisi = tr("kingside", "sayap raja") if c2 == 6 else tr("queenside", "sayap menteri")
+            ide.append(tr(f"Castling {sisi}: king safe & rook active",
+                          f"Rokade {sisi}: raja aman & benteng aktif"))
 
         pulihkan_state(state_sesudah)
         ancaman = []
@@ -208,36 +215,47 @@ def _ide_langkah(state_sebelum, state_sesudah, urai, putih, nota):
                 if b.lower() == 'k':
                     continue
                 if gerak_dasar_valid(r2, c2, r, c, putih):
-                    ancaman.append((nilai_bidak(b), NAMA_BIDAK.get(b.lower(), 'bidak'),
+                    ancaman.append((nilai_bidak(b), nama_bidak(b.lower()),
                                     nama_kotak(r, c)))
         ancaman.sort(reverse=True)
         if ancaman:
             if len(ancaman) >= 2 and ancaman[1][0] >= 300:
-                ide.append(f"Garpu: menyerang {ancaman[0][1]} & {ancaman[1][1]}")
+                ide.append(tr(f"Fork: attacking {ancaman[0][1]} & {ancaman[1][1]}",
+                              f"Garpu: menyerang {ancaman[0][1]} & {ancaman[1][1]}"))
             elif ancaman[0][0] >= 300:
-                ide.append(f"Mengancam {ancaman[0][1]} di {ancaman[0][2]}")
+                ide.append(tr(f"Threatening {ancaman[0][1]} on {ancaman[0][2]}",
+                              f"Mengancam {ancaman[0][1]} di {ancaman[0][2]}"))
             elif len(ide) < 2:
-                ide.append(f"Menekan {ancaman[0][1]} di {ancaman[0][2]}")
+                ide.append(tr(f"Pressuring {ancaman[0][1]} on {ancaman[0][2]}",
+                              f"Menekan {ancaman[0][1]} di {ancaman[0][2]}"))
 
         if jenis in ('n', 'b') and ((putih and r1 == 7) or (not putih and r1 == 0)) and captured == '.':
-            ide.append(f"Mengembangkan {nama.lower()} ke {tujuan}")
+            ide.append(tr(f"Developing {nama.lower()} to {tujuan}",
+                          f"Mengembangkan {nama.lower()} ke {tujuan}"))
         elif (r2, c2) in ((3, 3), (3, 4), (4, 3), (4, 4)) and jenis != 'k':
             if not ide:
-                ide.append(f"Menguasai pusat dari {tujuan}")
+                ide.append(tr(f"Controlling the center from {tujuan}",
+                              f"Menguasai pusat dari {tujuan}"))
         elif jenis == 'r' and captured == '.' and len(ide) < 2:
-            ide.append(f"Mengaktifkan benteng ke {tujuan}")
+            ide.append(tr(f"Activating the rook to {tujuan}",
+                          f"Mengaktifkan benteng ke {tujuan}"))
         elif jenis == 'q' and captured == '.' and len(ide) < 2:
-            ide.append(f"Mengaktifkan menteri ke {tujuan}")
+            ide.append(tr(f"Activating the queen to {tujuan}",
+                          f"Mengaktifkan menteri ke {tujuan}"))
         elif jenis == 'k' and abs(c2 - c1) != 2 and not ide:
-            ide.append(f"Mengamankan raja ke {tujuan}")
+            ide.append(tr(f"Safeguarding the king on {tujuan}",
+                          f"Mengamankan raja ke {tujuan}"))
         elif jenis == 'p' and c2 in (3, 4) and captured == '.' and not ide:
-            ide.append(f"Mendukung kontrol pusat dengan pion {tujuan}")
+            ide.append(tr(f"Supporting center control with the pawn on {tujuan}",
+                          f"Mendukung kontrol pusat dengan pion {tujuan}"))
 
         if not ide:
             if jenis == 'p':
-                ide.append(f"Mendorong pion ke {tujuan} untuk memperbaiki posisi")
+                ide.append(tr(f"Pushing the pawn to {tujuan} to improve the position",
+                          f"Mendorong pion ke {tujuan} untuk memperbaiki posisi"))
             else:
-                ide.append(f"Memperbaiki posisi {nama.lower()} ke {tujuan}")
+                ide.append(tr(f"Improving the {nama.lower()} on {tujuan}",
+                          f"Memperbaiki posisi {nama.lower()} ke {tujuan}"))
     finally:
         pulihkan_state(cadangan)
     return "; ".join(ide[:2])
@@ -266,15 +284,15 @@ def _rencana_setelah(state_sesudah, putih):
         selisih = material if putih else -material
         rencana = []
         if belum_berkembang > 0:
-            rencana.append("kembangkan bidak ringan")
+            rencana.append(tr("develop minor pieces", "kembangkan bidak ringan"))
         if raja_di_awal:
-            rencana.append("amankan raja")
+            rencana.append(tr("safeguard the king", "amankan raja"))
         if selisih >= 200:
-            rencana.append("tukar bidak & sederhanakan")
+            rencana.append(tr("trade pieces & simplify", "tukar bidak & sederhanakan"))
         elif selisih <= -200:
-            rencana.append("ciptakan komplikasi taktis")
+            rencana.append(tr("create tactical complications", "ciptakan komplikasi taktis"))
         if not rencana:
-            rencana.append("rebut pusat & perbaiki koordinasi")
+            rencana.append(tr("seize the center & improve coordination", "rebut pusat & perbaiki koordinasi"))
         return ", ".join(rencana[:2])
     finally:
         pulihkan_state(cadangan)
@@ -339,31 +357,51 @@ def _rating_dari_skor_langkah(param, i, snap, info, urai, putih, played,
         urai[4] if terbaik == played and len(urai) > 4 else 'Q')
     dimainkan_nota = str(info.get('nota') or '')
     if kode == 'book':
-        penjelasan = f"Langkah pembukaan yang sehat ({nama_buka})."
+        penjelasan = tr(f"Sound opening move ({nama_buka}).",
+                        f"Langkah pembukaan yang sehat ({nama_buka}).")
     elif kode == 'brilliant':
-        penjelasan = (f"Pengorbanan brilian! Material ±{korban / 100:.1f} "
-                      "poin dikorbankan tetapi posisi tetap unggul.")
+        penjelasan = tr(
+            f"Brilliant sacrifice! About {korban / 100:.1f} points of material "
+            "were given up, but the position stays winning.",
+            f"Pengorbanan brilian! Material ±{korban / 100:.1f} "
+            "poin dikorbankan tetapi posisi tetap unggul.")
     elif kode == 'great':
-        penjelasan = "Langkah kuat, satu-satunya yang menjaga keunggulan."
+        penjelasan = tr("Strong move, the only one that keeps the advantage.",
+                        "Langkah kuat, satu-satunya yang menjaga keunggulan.")
     elif kode == 'best':
-        penjelasan = ("Skakmat! Langkah terbaik dan langsung menang."
-                      if mate_dimainkan else "Langkah terbaik di posisi ini.")
+        penjelasan = (tr("Checkmate! The best move and an immediate win.",
+                         "Skakmat! Langkah terbaik dan langsung menang.")
+                      if mate_dimainkan else
+                      tr("The best move in this position.",
+                         "Langkah terbaik di posisi ini."))
     elif kode == 'excellent':
-        penjelasan = "Sangat akurat, hampir sempurna."
+        penjelasan = tr("Very accurate, almost perfect.",
+                        "Sangat akurat, hampir sempurna.")
     elif kode == 'good':
-        penjelasan = "Langkah aman dan masuk akal."
+        penjelasan = tr("A safe and sensible move.",
+                        "Langkah aman dan masuk akal.")
     elif kode == 'inaccuracy':
-        penjelasan = (f"Kurang akurat (melepas ±{kerugian / 100:.1f} poin); "
-                      f"{best_nota} lebih baik.")
+        penjelasan = tr(
+            f"Inaccuracy (gave up about {kerugian / 100:.1f} points); "
+            f"{best_nota} was better.",
+            f"Kurang akurat (melepas ±{kerugian / 100:.1f} poin); "
+            f"{best_nota} lebih baik.")
     elif kode == 'mistake':
-        penjelasan = (f"Melepas keunggulan ±{kerugian / 100:.1f} poin; "
-                      f"sebaiknya {best_nota}.")
+        penjelasan = tr(
+            f"Mistake (gave up about {kerugian / 100:.1f} points); "
+            f"{best_nota} was better.",
+            f"Melepas keunggulan ±{kerugian / 100:.1f} poin; "
+            f"sebaiknya {best_nota}.")
     else:
         if skor_dimainkan <= -(MATE_SKOR - 1000):
-            penjelasan = "Blunder! Membiarkan lawan mendapat skakmat."
+            penjelasan = tr("Blunder! Allowing the opponent to deliver checkmate.",
+                            "Blunder! Membiarkan lawan mendapat skakmat.")
         else:
-            penjelasan = (f"Blunder! Kehilangan ±{kerugian / 100:.1f} poin; "
-                          f"sebaiknya {best_nota}.")
+            penjelasan = tr(
+                f"Blunder! Lost about {kerugian / 100:.1f} points; "
+                f"{best_nota} was better.",
+                f"Blunder! Kehilangan ±{kerugian / 100:.1f} poin; "
+                f"sebaiknya {best_nota}.")
 
     ide = _ide_langkah(snap['state'], info['state'], urai, putih,
                        dimainkan_nota)

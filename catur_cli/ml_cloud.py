@@ -19,6 +19,8 @@ from .engine import (
 
 from .game import Sesi, buat_snapshot_riwayat, kerjakan_langkah
 
+from .i18n import bahasa_aktif, tr
+
 from .review_ui import kalibrasi_ulasan
 
 from . import ml as ml_mod
@@ -175,7 +177,9 @@ def _unggah_payload_model(payload):
     return False
 
 def ml_unggah_model(model=None):
-    return False, "Upload model global dinonaktifkan: backend tepercaya belum tersedia."
+    return False, tr(
+        "Global model upload is disabled: no trusted backend is available yet.",
+        "Upload model global dinonaktifkan: backend tepercaya belum tersedia.")
 
 def _ml_unggah_game(game, model=None):
     if requests is None:
@@ -409,7 +413,8 @@ def _simulasi_game_bot(level, maks_ply=200):
     }
 
 def _cetak_bantuan_train():
-    print("""
+    if bahasa_aktif() == 'id':
+        print("""
 Pemakaian:
   catur-cli --train [jumlah] [opsi]
 
@@ -430,6 +435,28 @@ Contoh:
   catur-cli --train 500 --level mix
   catur-cli --train 200 --level 2 --sync
 """)
+        return
+    print("""
+Usage:
+  catur-cli --train [count] [options]
+
+Runs automated bot-vs-bot games without a UI to generate ML training data.
+Games are saved to the local training.jsonl file, and both the global model
+and per-level models are trained incrementally. Safe to run in a non-TTY terminal.
+
+Options:
+  count           Number of games (default 20)
+  --level L       Level: 1, 2, 3, mix, or a list like 1,2 (default mix)
+  --max-ply N     Half-move limit per game (default 200)
+  --epoch N       SGD epochs per game (default 2)
+  --seed N        Random seed so training results can be repeated
+  --sync          After finishing, upload data/model to Firebase
+  -h, --help      Show this help
+
+Examples:
+  catur-cli --train 500 --level mix
+  catur-cli --train 200 --level 2 --sync
+""")
 
 def _parse_args_train(argv):
     jumlah = 20
@@ -444,7 +471,8 @@ def _parse_args_train(argv):
     def ambil_nilai(opsi):
         nonlocal i
         if i + 1 >= len(args):
-            raise ValueError(f"{opsi} membutuhkan nilai")
+            raise ValueError(tr(f"{opsi} requires a value",
+                               f"{opsi} membutuhkan nilai"))
         nilai = args[i + 1]
         i += 2
         return nilai
@@ -465,19 +493,23 @@ def _parse_args_train(argv):
             sinkron = True
             i += 1
         elif a.startswith('-'):
-            raise ValueError(f"opsi tidak dikenal: {a}")
+            raise ValueError(tr(f"unknown option: {a}",
+                               f"opsi tidak dikenal: {a}"))
         else:
             jumlah = int(a)
             i += 1
 
     if jumlah < 1:
-        raise ValueError("jumlah permainan minimal 1")
+        raise ValueError(tr("number of games must be at least 1",
+                               "jumlah permainan minimal 1"))
     if jumlah > 100000:
-        raise ValueError("jumlah permainan terlalu besar (maks 100000)")
+        raise ValueError(tr("too many games (max 100000)",
+                               "jumlah permainan terlalu besar (maks 100000)"))
     if maks_ply < 10:
-        raise ValueError("--max-ply minimal 10")
+        raise ValueError(tr("--max-ply must be at least 10",
+                               "--max-ply minimal 10"))
     if epoch < 1 or epoch > 20:
-        raise ValueError("--epoch harus 1..20")
+        raise ValueError(tr("--epoch must be 1..20", "--epoch harus 1..20"))
 
     levels = []
     for bagian in level.replace(' ', '').split(','):
@@ -491,13 +523,16 @@ def _parse_args_train(argv):
             try:
                 lv = int(bagian)
             except ValueError:
-                raise ValueError("--level harus 1, 2, 3, mix, atau daftar 1,2")
+                raise ValueError(tr("--level must be 1, 2, 3, mix, or a list like 1,2",
+                               "--level harus 1, 2, 3, mix, atau daftar 1,2"))
             if lv not in (1, 2, 3):
-                raise ValueError("--level hanya boleh 1, 2, 3, atau mix")
+                raise ValueError(tr("--level may only be 1, 2, 3, or mix",
+                               "--level hanya boleh 1, 2, 3, atau mix"))
             if lv not in levels:
                 levels.append(lv)
     if not levels:
-        raise ValueError("--level tidak boleh kosong")
+        raise ValueError(tr("--level must not be empty",
+                               "--level tidak boleh kosong"))
     return {
         'jumlah': jumlah,
         'levels': levels,
@@ -511,7 +546,8 @@ def _jalankan_train(argv):
     try:
         opsi = _parse_args_train(argv)
     except ValueError as galat:
-        print(f"Opsi --train tidak valid: {galat}")
+        print(tr(f"Invalid --train option: {galat}",
+                  f"Opsi --train tidak valid: {galat}"))
         _cetak_bantuan_train()
         return
     if opsi is None:
@@ -525,9 +561,12 @@ def _jalankan_train(argv):
         random.seed(opsi['seed'])
 
     label_level = ','.join(str(x) for x in levels)
-    print(f"Latihan bot-vs-bot: {jumlah} permainan "
-          f"(level {label_level}, maks {maks_ply} ply, epoch {epoch})")
-    print(f"Folder data ML    : {ml_mod.folder_data()}")
+    print(tr(f"Bot-vs-bot training: {jumlah} games "
+             f"(level {label_level}, max {maks_ply} ply, epoch {epoch})",
+             f"Latihan bot-vs-bot: {jumlah} permainan "
+             f"(level {label_level}, maks {maks_ply} ply, epoch {epoch})"))
+    print(tr(f"ML data folder    : {ml_mod.folder_data()}",
+             f"Folder data ML    : {ml_mod.folder_data()}"))
 
     model = ml_mod.muat_model()
     total_awal = int(model.get('n_games', 0) or 0)
@@ -576,13 +615,20 @@ def _jalankan_train(argv):
                 elapsed = max(1e-6, time.time() - mulai)
                 kecepatan = diproses / elapsed
                 sisa = (jumlah - idx) / kecepatan if kecepatan > 0 else 0
-                print(f"[{idx:>4}/{jumlah}] {diproses} game | "
-                      f"P {hasil_total['putih']} H {hasil_total['hitam']} "
-                      f"R {hasil_total['remis']} | {kecepatan:.2f} game/dtk | "
-                      f"sisa ~{int(sisa)} dtk", flush=True)
+                if bahasa_aktif() == 'id':
+                    print(f"[{idx:>4}/{jumlah}] {diproses} game | "
+                          f"P {hasil_total['putih']} H {hasil_total['hitam']} "
+                          f"R {hasil_total['remis']} | {kecepatan:.2f} game/dtk | "
+                          f"sisa ~{int(sisa)} dtk", flush=True)
+                else:
+                    print(f"[{idx:>4}/{jumlah}] {diproses} games | "
+                          f"W {hasil_total['putih']} B {hasil_total['hitam']} "
+                          f"D {hasil_total['remis']} | {kecepatan:.2f} games/s | "
+                          f"remaining ~{int(sisa)}s", flush=True)
     except KeyboardInterrupt:
         dihentikan = True
-        print("\nDihentikan pengguna. Menyimpan model yang sudah selesai...")
+        print(tr("\nStopped by user. Saving the completed model...",
+                  "\nDihentikan pengguna. Menyimpan model yang sudah selesai..."))
     finally:
         ml_mod.simpan_model(model)
         model = ml_mod.muat_model()
@@ -590,29 +636,44 @@ def _jalankan_train(argv):
     durasi = time.time() - mulai
     total_akhir = int(model.get('n_games', 0) or 0)
     print("")
-    status = "Dihentikan" if dihentikan else "Selesai"
-    print(f"{status}: {diproses}/{jumlah} permainan dalam {durasi:.1f} dtk"
-          + (f" ({gagal} dilewati)" if gagal else ""))
+    status = (tr("Stopped", "Dihentikan") if dihentikan
+              else tr("Done", "Selesai"))
+    print(tr(f"{status}: {diproses}/{jumlah} games in {durasi:.1f} s"
+             + (f" ({gagal} skipped)" if gagal else ""),
+             f"{status}: {diproses}/{jumlah} permainan dalam {durasi:.1f} dtk"
+             + (f" ({gagal} dilewati)" if gagal else "")))
     if diproses:
-        print(f"Hasil    : putih {hasil_total['putih']}, "
-              f"hitam {hasil_total['hitam']}, remis {hasil_total['remis']} | "
-              f"rata-rata {total_ply / diproses:.1f} ply")
+        print(tr(f"Results  : white {hasil_total['putih']}, "
+                 f"black {hasil_total['hitam']}, draw {hasil_total['remis']} | "
+                 f"average {total_ply / diproses:.1f} ply",
+                 f"Hasil    : putih {hasil_total['putih']}, "
+                 f"hitam {hasil_total['hitam']}, remis {hasil_total['remis']} | "
+                 f"rata-rata {total_ply / diproses:.1f} ply"))
         if len(levels) > 1:
             for lv in levels:
                 pl = per_level[lv]
                 if pl['main']:
-                    print(f"  Level {lv} ({opening_mod.nama_gaya(lv)}): "
-                          f"{pl['main']} game | P {pl['putih']} H {pl['hitam']} "
-                          f"R {pl['remis']} | rata2 "
-                          f"{pl['ply'] / pl['main']:.1f} ply")
-    print(f"Model    : {total_awal} -> {total_akhir} permainan | "
-          f"+{contoh_baru} contoh posisi")
-    print(f"Data     : {ml_mod.path_training()}")
+                    print(tr(f"  Level {lv} ({opening_mod.nama_gaya(lv)}): "
+                             f"{pl['main']} games | W {pl['putih']} B {pl['hitam']} "
+                             f"D {pl['remis']} | avg "
+                             f"{pl['ply'] / pl['main']:.1f} ply",
+                             f"  Level {lv} ({opening_mod.nama_gaya(lv)}): "
+                             f"{pl['main']} game | P {pl['putih']} H {pl['hitam']} "
+                             f"R {pl['remis']} | rata2 "
+                             f"{pl['ply'] / pl['main']:.1f} ply"))
+    print(tr(f"Model    : {total_awal} -> {total_akhir} games | "
+             f"+{contoh_baru} position samples",
+             f"Model    : {total_awal} -> {total_akhir} permainan | "
+             f"+{contoh_baru} contoh posisi"))
+    print(tr(f"Data     : {ml_mod.path_training()}",
+             f"Data     : {ml_mod.path_training()}"))
     if opsi['sync']:
         if requests is None:
-            print("Sinkron cloud: nonaktif (library requests tidak tersedia)")
+            print(tr("Cloud sync: disabled (requests library unavailable)",
+                      "Sinkron cloud: nonaktif (library requests tidak tersedia)"))
         else:
-            print("Menyinkronkan data latih + model ke Firebase...")
+            print(tr("Syncing training data + model to Firebase...",
+                      "Menyinkronkan data latih + model ke Firebase..."))
             try:
                 laporan = ml_sinkron_penuh(turun=False, naik=True,
                                            kalibrasi=False, epoch=epoch,
@@ -621,17 +682,23 @@ def _jalankan_train(argv):
                 if ringkas:
                     print(ringkas)
             except Exception as galat:
-                print(f"Sinkron cloud: GAGAL ({galat})")
+                print(tr(f"Cloud sync: FAILED ({galat})",
+                          f"Sinkron cloud: GAGAL ({galat})"))
     elif diproses:
-        print("Catatan  : data tersimpan lokal. Jalankan 'catur-cli --sync-ml' "
-              "atau tambahkan --sync untuk mengunggah ke Firebase.")
+        print(tr("Note     : data is saved locally. Run 'catur-cli --sync-ml' "
+                 "or add --sync to upload to Firebase.",
+                 "Catatan  : data tersimpan lokal. Jalankan 'catur-cli --sync-ml' "
+                 "atau tambahkan --sync untuk mengunggah ke Firebase."))
 
 def _cloud_games_mentah():
     if requests is None:
-        return None, "Library 'requests' belum terpasang."
+        return None, tr("The 'requests' library is not installed.",
+                     "Library 'requests' belum terpasang.")
     data = firebase_get("training/games")
     if data is GAGAL_FIREBASE:
-        return None, config.PESAN_GALAT_FIREBASE or "Gagal mengambil data latih dari Firebase."
+        return None, config.PESAN_GALAT_FIREBASE or tr(
+        "Failed to fetch training data from Firebase.",
+        "Gagal mengambil data latih dari Firebase.")
     return (data if isinstance(data, dict) else {}), ""
 
 def _parse_game_cloud(data):
@@ -686,7 +753,8 @@ def _id_cloud_ada(data):
 
 def ml_unggah_game_hilang(data_cloud=None, maks_unggah=150):
     if requests is None:
-        return 0, "Library 'requests' belum terpasang."
+        return 0, tr("The 'requests' library is not installed.",
+                  "Library 'requests' belum terpasang.")
     if data_cloud is None:
         data_cloud, pesan = _cloud_games_mentah()
         if data_cloud is None:
@@ -715,29 +783,36 @@ def ml_unggah_game_hilang(data_cloud=None, maks_unggah=150):
             jumlah += 1
             ada.add(gid)
         else:
-            return jumlah, config.PESAN_GALAT_FIREBASE or "Gagal mengunggah sebagian permainan."
+            return jumlah, config.PESAN_GALAT_FIREBASE or tr(
+                "Failed to upload some games.",
+                "Gagal mengunggah sebagian permainan.")
     return jumlah, ""
 
 def ml_ambil_model_cloud():
     hasil = {'status': 'gagal', 'pesan': '', 'terakhir_cloud': 0.0,
              'diperbarui_cloud': 0.0}
     if requests is None:
-        hasil['pesan'] = "Library 'requests' belum terpasang."
+        hasil['pesan'] = tr("The 'requests' library is not installed.",
+                            "Library 'requests' belum terpasang.")
         return hasil
     data = firebase_get(PATH_MODEL_CLOUD)
     if data is GAGAL_FIREBASE:
-        hasil['pesan'] = config.PESAN_GALAT_FIREBASE or "Gagal mengambil model dari Firebase."
+        hasil['pesan'] = config.PESAN_GALAT_FIREBASE or tr(
+            "Failed to fetch the model from Firebase.",
+            "Gagal mengambil model dari Firebase.")
         return hasil
     if not isinstance(data, dict):
         hasil['status'] = 'kosong'
-        hasil['pesan'] = "Model cloud belum tersedia."
+        hasil['pesan'] = tr("The cloud model is not available yet.",
+                              "Model cloud belum tersedia.")
         return hasil
     try:
         cloud_ts = float(data.get('diperbarui', 0.0) or 0.0)
     except (TypeError, ValueError):
         cloud_ts = 0.0
     if cloud_ts <= 0.0:
-        hasil['pesan'] = "Model cloud tidak memiliki stempel waktu."
+        hasil['pesan'] = tr("The cloud model has no timestamp.",
+                             "Model cloud tidak memiliki stempel waktu.")
         return hasil
     hasil['diperbarui_cloud'] = cloud_ts
     penanda = _baca_penanda_sinkron()
@@ -755,12 +830,14 @@ def ml_ambil_model_cloud():
     try:
         mentah = json.loads(str(data.get('model_json') or ''))
     except (TypeError, ValueError):
-        hasil['pesan'] = "Isi model cloud rusak/tidak valid."
+        hasil['pesan'] = tr("The cloud model content is corrupted/invalid.",
+                               "Isi model cloud rusak/tidak valid.")
         return hasil
     if (not isinstance(mentah, dict)
             or not isinstance(mentah.get('bobot'), list)
             or len(mentah.get('bobot')) != ml_mod.JUMLAH_FITUR):
-        hasil['pesan'] = "Isi model cloud tidak sesuai versi."
+        hasil['pesan'] = tr("The cloud model content does not match this version.",
+                                "Isi model cloud tidak sesuai versi.")
         return hasil
     model_cloud = ml_mod._normalisasi_model(mentah)
     try:
@@ -809,7 +886,8 @@ def ml_sinkron_penuh(turun=True, naik=True, kalibrasi=False, epoch=2,
     }
     jaringan = requests is not None
     if requests is None:
-        laporan['pesan'] = "Library 'requests' belum terpasang."
+        laporan['pesan'] = tr("The 'requests' library is not installed.",
+                              "Library 'requests' belum terpasang.")
 
     data_cloud = None
     if jaringan and (turun or naik):
@@ -879,7 +957,8 @@ def ml_sinkron_penuh(turun=True, naik=True, kalibrasi=False, epoch=2,
         if perlu_model:
             ok_model, pesan_model = ml_unggah_model(ml_mod.muat_model())
             laporan['model_diunggah'] = bool(ok_model)
-            if (not ok_model and 'dinonaktifkan' not in (pesan_model or '')):
+            if (not ok_model and 'disabled' not in (pesan_model or '').lower()
+                    and 'dinonaktifkan' not in (pesan_model or '')):
                 laporan['pesan_model'] = pesan_model
 
     laporan['ok'] = bool(jaringan and not laporan['pesan']
@@ -910,78 +989,130 @@ def _ringkas_sinkron_cloud(laporan):
         if laporan.get('game_cloud'):
             bagian.append(f"+{laporan['game_cloud']} game cloud")
         if laporan.get('game_baru'):
-            bagian.append(f"+{laporan['game_baru']} dilatih")
+            bagian.append(tr(f"+{laporan['game_baru']} trained",
+                              f"+{laporan['game_baru']} dilatih"))
         if laporan.get('game_diunggah'):
-            bagian.append(f"{laporan['game_diunggah']} game diunggah")
+            bagian.append(tr(f"{laporan['game_diunggah']} games uploaded",
+                                   f"{laporan['game_diunggah']} game diunggah"))
         if laporan.get('model_diunggah'):
-            bagian.append("model diunggah")
+            bagian.append(tr("model uploaded", "model diunggah"))
         elif laporan.get('model_cloud') == 'baru':
-            bagian.append("model diunduh")
+            bagian.append(tr("model downloaded", "model diunduh"))
         if not bagian:
-            bagian.append("sudah terbaru")
-        return "Sinkron cloud     : OK (" + ", ".join(bagian) + ")"
-    pesan = laporan.get('pesan_model') or laporan.get('pesan') or 'tidak diketahui'
-    if ('Rules' in pesan or 'Akses ditolak' in pesan or 'training/model' in pesan):
-        pesan = "Rules belum mendukung training/model; tempel ulang Rules terbaru lalu Publish ulang"
+            bagian.append(tr("already up to date", "sudah terbaru"))
+        return tr("Cloud sync        : OK (", "Sinkron cloud     : OK (") + ", ".join(bagian) + ")"
+    pesan = laporan.get('pesan_model') or laporan.get('pesan') or tr('unknown', 'tidak diketahui')
+    if ('Rules' in pesan or config.firebase_ditolak(pesan)
+            or 'training/model' in pesan or 'rules' in pesan.lower()):
+        pesan = tr(
+            "Rules do not support training/model yet; paste the latest Rules, then Publish again",
+            "Rules belum mendukung training/model; tempel ulang Rules terbaru lalu Publish ulang")
     elif len(pesan) > 70:
         pesan = pesan[:67] + '...'
-    return "Sinkron cloud     : GAGAL (" + pesan + ")"
+    return tr("Cloud sync        : FAILED (", "Sinkron cloud     : GAGAL (") + pesan + ")"
 
 def _teks_status_ml(laporan_sinkron=None):
     r = ml_mod.ringkasan_model()
     pl = r.get('per_level') or {}
+    ind = bahasa_aktif() == 'id'
     baris_level = []
     for lv in ('1', '2', '3'):
         info = pl.get(lv) or {}
-        baris_level.append(
-            f"  - {NAMA_LEVEL.get(int(lv), 'LEVEL ' + lv):<6}: "
-            f"{info.get('n_games', 0)} permainan | "
-            f"{info.get('n_samples', 0)} contoh | "
-            f"bobot ML {int(round(float(info.get('alpha', 0.0)) * 100))}% "
-            f"(maks {int(round(r['batas_level'].get(int(lv), 0) * 100))}%)")
+        if ind:
+            baris_level.append(
+                f"  - {NAMA_LEVEL.get(int(lv), 'LEVEL ' + lv):<6}: "
+                f"{info.get('n_games', 0)} permainan | "
+                f"{info.get('n_samples', 0)} contoh | "
+                f"bobot ML {int(round(float(info.get('alpha', 0.0)) * 100))}% "
+                f"(maks {int(round(r['batas_level'].get(int(lv), 0) * 100))}%)")
+        else:
+            baris_level.append(
+                f"  - {NAMA_LEVEL.get(int(lv), 'LEVEL ' + lv):<6}: "
+                f"{info.get('n_games', 0)} games | "
+                f"{info.get('n_samples', 0)} samples | "
+                f"ML weight {int(round(float(info.get('alpha', 0.0)) * 100))}% "
+                f"(max {int(round(r['batas_level'].get(int(lv), 0) * 100))}%)")
     ul = r.get('ulasan') or {}
-    baris = [
-        f"Data latih lokal : {r['game_lokal']} permainan "
-        f"({r['game_belum_terlatih']} belum dilatih)",
-    ]
+    if ind:
+        baris = [
+            f"Data latih lokal : {r['game_lokal']} permainan "
+            f"({r['game_belum_terlatih']} belum dilatih)",
+        ]
+    else:
+        baris = [
+            f"Local training data: {r['game_lokal']} games "
+            f"({r['game_belum_terlatih']} not trained yet)",
+        ]
     if laporan_sinkron is not None:
         ringkas = _ringkas_sinkron_cloud(laporan_sinkron)
         if ringkas:
             baris.append(ringkas)
-    baris += [
-        f"Model global     : {r['n_games']} permainan | {r['n_samples']} contoh posisi",
-        f"Bobot ML global  : {int(round(r['alpha'] * 100))}% (maks 22%)",
-        "Model per tingkat (batas kekuatan ML):",
-    ] + baris_level + [
-        f"Pembukaan terdata: {r['pembukaan_terdata']} baris",
-        f"Kalibrasi ulasan : {ul.get('n_game', 0)} permainan | "
-        f"{ul.get('n_langkah', 0)} langkah",
-        f"  ambang wp loss : excellent<={ul.get('t_excellent', 2.0):.1f}% "
-        f"good<={ul.get('t_good', 5.0):.1f}% "
-        f"inaccuracy<={ul.get('t_inaccuracy', 10.0):.1f}% "
-        f"mistake<={ul.get('t_mistake', 20.0):.1f}%",
-        f"  rumus akurasi  : bonus={ul.get('akurasi_bonus', 120.0):.1f} "
-        f"skala={ul.get('akurasi_skala', 0.12):.2f} "
-        f"offset={ul.get('akurasi_offset', 8.0):.1f}",
-        f"Folder data      : {ml_mod.folder_data()}",
-        "",
-        "Cara pakai:",
-        "  - catur-cli --ml-status   : sinkron otomatis + lihat status model.",
-        "  - catur-cli --latih-ml    : latih ulang dari data lokal lalu unggah.",
-        "  - catur-cli --sync-ml     : tarik data cloud, latih, unggah model.",
-        "  - catur-cli --train 500   : latihan bot-vs-bot tanpa UI (data baru).",
-    ]
+    if ind:
+        baris += [
+            f"Model global     : {r['n_games']} permainan | {r['n_samples']} contoh posisi",
+            f"Bobot ML global  : {int(round(r['alpha'] * 100))}% (maks 22%)",
+            "Model per tingkat (batas kekuatan ML):",
+        ] + baris_level + [
+            f"Pembukaan terdata: {r['pembukaan_terdata']} baris",
+            f"Kalibrasi ulasan : {ul.get('n_game', 0)} permainan | "
+            f"{ul.get('n_langkah', 0)} langkah",
+            f"  ambang wp loss : excellent<={ul.get('t_excellent', 2.0):.1f}% "
+            f"good<={ul.get('t_good', 5.0):.1f}% "
+            f"inaccuracy<={ul.get('t_inaccuracy', 10.0):.1f}% "
+            f"mistake<={ul.get('t_mistake', 20.0):.1f}%",
+            f"  rumus akurasi  : bonus={ul.get('akurasi_bonus', 120.0):.1f} "
+            f"skala={ul.get('akurasi_skala', 0.12):.2f} "
+            f"offset={ul.get('akurasi_offset', 8.0):.1f}",
+            f"Folder data      : {ml_mod.folder_data()}",
+            "",
+            "Cara pakai:",
+            "  - catur-cli --ml-status   : sinkron otomatis + lihat status model.",
+            "  - catur-cli --latih-ml    : latih ulang dari data lokal lalu unggah.",
+            "  - catur-cli --sync-ml     : tarik data cloud, latih, unggah model.",
+            "  - catur-cli --train 500   : latihan bot-vs-bot tanpa UI (data baru).",
+        ]
+    else:
+        baris += [
+            f"Global model     : {r['n_games']} games | {r['n_samples']} position samples",
+            f"Global ML weight : {int(round(r['alpha'] * 100))}% (max 22%)",
+            "Model per level (ML strength limit):",
+        ] + baris_level + [
+            f"Openings recorded: {r['pembukaan_terdata']} lines",
+            f"Review calibration: {ul.get('n_game', 0)} games | "
+            f"{ul.get('n_langkah', 0)} moves",
+            f"  wp loss cutoff : excellent<={ul.get('t_excellent', 2.0):.1f}% "
+            f"good<={ul.get('t_good', 5.0):.1f}% "
+            f"inaccuracy<={ul.get('t_inaccuracy', 10.0):.1f}% "
+            f"mistake<={ul.get('t_mistake', 20.0):.1f}%",
+            f"  accuracy formula: bonus={ul.get('akurasi_bonus', 120.0):.1f} "
+            f"scale={ul.get('akurasi_skala', 0.12):.2f} "
+            f"offset={ul.get('akurasi_offset', 8.0):.1f}",
+            f"Data folder      : {ml_mod.folder_data()}",
+            "",
+            "How to use:",
+            "  - catur-cli --ml-status   : auto sync + show model status.",
+            "  - catur-cli --latih-ml    : retrain from local data, then upload.",
+            "  - catur-cli --sync-ml     : pull cloud data, train, upload model.",
+            "  - catur-cli --train 500   : bot-vs-bot training without UI (new data).",
+        ]
     return "\n".join(baris)
 
 def _cetak_hasil_kalibrasi(hasil):
     if not hasil:
-        print("Kalibrasi ulasan : dilewati (belum cukup data baru).")
+        print(tr("Review calibration: skipped (not enough new data).",
+                 "Kalibrasi ulasan : dilewati (belum cukup data baru)."))
         return
-    print(f"Kalibrasi ulasan : {hasil.get('dikalibrasi', 0)} permainan, "
-          f"{hasil.get('langkah', 0)} langkah dianalisis.")
+    print(tr(f"Review calibration: {hasil.get('dikalibrasi', 0)} games, "
+             f"{hasil.get('langkah', 0)} moves analyzed.",
+             f"Kalibrasi ulasan : {hasil.get('dikalibrasi', 0)} permainan, "
+             f"{hasil.get('langkah', 0)} langkah dianalisis."))
     amb = hasil.get('ambang')
     if amb:
-        print(f"  ambang win% loss: excellent<={amb['t_excellent']:.2f}% "
-              f"good<={amb['t_good']:.2f}% "
-              f"inaccuracy<={amb['t_inaccuracy']:.2f}% "
-              f"mistake<={amb['t_mistake']:.2f}%")
+        print(tr(f"  win% loss cutoff: excellent<={amb['t_excellent']:.2f}% "
+                 f"good<={amb['t_good']:.2f}% "
+                 f"inaccuracy<={amb['t_inaccuracy']:.2f}% "
+                 f"mistake<={amb['t_mistake']:.2f}%",
+                 f"  ambang win% loss: excellent<={amb['t_excellent']:.2f}% "
+                 f"good<={amb['t_good']:.2f}% "
+                 f"inaccuracy<={amb['t_inaccuracy']:.2f}% "
+                 f"mistake<={amb['t_mistake']:.2f}%"))

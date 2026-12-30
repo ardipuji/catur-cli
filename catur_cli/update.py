@@ -15,6 +15,7 @@ import urllib.request
 import requests
 
 from .config import URL_INFO_UPDATE, VERSI
+from .i18n import tr
 
 from .tui import (
     AKSEN, AKSEN_TERANG, BOLD, EMAS, HIJAU, NOBOLD, PANEL_BG2, RESET, TEKS, TEKS_REDUP,
@@ -95,7 +96,8 @@ def _baris_popup(teks, dalam, warna=TEKS_REDUP, indent="  "):
     lebar = max(8, dalam - len(indent) - 2)
     return [f"{indent}{fg(warna)}{b}{RESET}" for b in bungkus_teks(teks, lebar)]
 
-def _tampil_popup_update(isi, tombol, hint, judul="Pembaruan"):
+def _tampil_popup_update(isi, tombol, hint, judul=None):
+    judul = judul or tr("Update", "Pembaruan")
     tui.TOMBOL_LAYAR = []
     kol, baris = shutil.get_terminal_size((100, 35))
     W, x0 = lebar_kartu(60)
@@ -110,7 +112,7 @@ def _tampil_popup_update(isi, tombol, hint, judul="Pembaruan"):
     for s in isi:
         box.append(f"{biru}│{RESET}{isi_panel(s, dalam)}{biru}│{RESET}")
     box.append(f"{biru}╰{'─' * dalam}╯{RESET}")
-    lines = [bangun_header_dasar(kol, "Pembaruan"), ""]
+    lines = [bangun_header_dasar(kol, tr("Update", "Pembaruan")), ""]
     lines += [pad + b for b in box]
     lines.append("")
     if tombol:
@@ -129,16 +131,19 @@ def _popup_tanya_update(info):
         dalam = W - 2
         isi = [
             "",
-            f"  {BOLD}{fg(AKSEN_TERANG)}Versi baru tersedia!{NOBOLD}{RESET}",
+            f"  {BOLD}{fg(AKSEN_TERANG)}{tr('A new version is available!', 'Versi baru tersedia!')}{NOBOLD}{RESET}",
             "",
             f"  {fg(TEKS)}catur-cli {BOLD}{VERSI} → {fg(HIJAU)}{versi}{NOBOLD}{RESET}",
         ]
-        isi += _baris_popup("Perbarui sekarang? Data lokalmu tetap aman.", dalam)
+        isi += _baris_popup(tr("Update now? Your local data stays safe.",
+                              "Perbarui sekarang? Data lokalmu tetap aman."), dalam)
         isi.append("")
         _tampil_popup_update(
             isi,
-            [("Update", 'update', AKSEN), ("Batal", 'batal', PANEL_BG2)],
-            "Enter = Update · Esc = Batal", "Pembaruan")
+            [(tr("Update", "Perbarui"), 'update', AKSEN),
+             (tr("Cancel", "Batal"), 'batal', PANEL_BG2)],
+            tr("Enter = Update · Esc = Cancel", "Enter = Perbarui · Esc = Batal"),
+            tr("Update", "Pembaruan"))
         tipe, nilai = baca_input_event()
         if tipe == 'RESIZE':
             continue
@@ -194,16 +199,18 @@ def _unduh_paket(berkas, tujuan, progres):
                         break
                     catat(blok)
     if total > 0 and diterima != total:
-        raise RuntimeError("Unduhan tidak lengkap.")
+        raise RuntimeError(tr("Download is incomplete.", "Unduhan tidak lengkap."))
     if harap_sha and digest.hexdigest().lower() != harap_sha:
-        raise RuntimeError("Checksum paket tidak cocok.")
+        raise RuntimeError(tr("Package checksum does not match.", "Checksum paket tidak cocok."))
 
 def _ringkas_galat_update(salah):
     if requests is not None and isinstance(
             salah, requests.exceptions.RequestException):
-        return "Gagal mengunduh. Periksa koneksi internet."
+        return tr("Download failed. Check your internet connection.",
+                  "Gagal mengunduh. Periksa koneksi internet.")
     if isinstance(salah, urllib.error.URLError):
-        return "Gagal mengunduh. Periksa koneksi internet."
+        return tr("Download failed. Check your internet connection.",
+                  "Gagal mengunduh. Periksa koneksi internet.")
     teks = str(salah).strip() or salah.__class__.__name__
     return potong(teks, 160)
 
@@ -214,7 +221,26 @@ def _baris_galat_pip(keluaran, kode):
             return potong(b, 160)
     if baris:
         return potong(baris[-1], 160)
-    return f"pip selesai dengan kode {kode}."
+    return tr(f"pip exited with code {kode}.", f"pip selesai dengan kode {kode}.")
+
+def _versi_terpasang(dasar):
+    cmd = list(dasar) + ['show', 'catur-cli']
+    opsi = {}
+    if os.name == 'nt':
+        opsi['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+    try:
+        r = subprocess.run(cmd, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True,
+                           encoding='utf-8', errors='replace',
+                           timeout=30, **opsi)
+    except Exception:
+        return ''
+    if r.returncode != 0:
+        return ''
+    for baris in (r.stdout or '').splitlines():
+        if baris.lower().startswith('version:'):
+            return baris.split(':', 1)[1].strip()
+    return ''
 
 def _pasang_update(paket, info):
     target = str(paket) if paket else f"catur-cli=={info.get('versi')}"
@@ -223,9 +249,11 @@ def _pasang_update(paket, info):
         jalur = shutil.which(nama)
         if jalur:
             calon.append([jalur])
-    pesan = "pip tidak ditemukan. Jalankan: python -m pip install --upgrade catur-cli"
+    pesan = tr(
+        "pip was not found. Run: python -m pip install --upgrade --no-cache-dir catur-cli",
+        "pip tidak ditemukan. Jalankan: python -m pip install --upgrade --no-cache-dir catur-cli")
     for dasar in calon:
-        cmd = dasar + ['install', '--upgrade', '--no-input',
+        cmd = dasar + ['install', '--upgrade', '--no-cache-dir', '--no-input',
                        '--disable-pip-version-check', target]
         opsi = {}
         if os.name == 'nt':
@@ -240,21 +268,33 @@ def _pasang_update(paket, info):
             continue
         keluaran = r.stdout or ''
         if r.returncode == 0:
+            terpasang = _versi_terpasang(dasar)
+            harap = str(info.get('versi') or '')
+            if terpasang and harap and _versi_lebih_baru(harap, terpasang):
+                return False, tr(
+                    f"pip finished, but catur-cli {terpasang} is still installed. "
+                    "Another Python installation may be active. Run: "
+                    "python -m pip install --upgrade --no-cache-dir catur-cli",
+                    f"pip selesai, tetapi catur-cli {terpasang} masih terpasang. "
+                    "Mungkin ada instalasi Python lain yang aktif. Jalankan: "
+                    "python -m pip install --upgrade --no-cache-dir catur-cli")
             return True, ''
         pesan = _baris_galat_pip(keluaran, r.returncode)
         if 'no module named pip' in keluaran.lower():
             continue
         if 'access is denied' in keluaran.lower() or 'permission denied' in keluaran.lower():
-            pesan = "Akses ditolak saat memasang. Jalankan: pip install --upgrade catur-cli"
+            pesan = tr(
+                "Permission denied while installing. Run: pip install --upgrade --no-cache-dir catur-cli",
+                "Akses ditolak saat memasang. Jalankan: pip install --upgrade --no-cache-dir catur-cli")
         break
     return False, pesan
 
 def _kerja_update(info, progres):
     if info.get('uji'):
-        for persen, status in ((20, "Mengunduh paket (uji)..."),
-                               (55, "Mengunduh paket (uji)..."),
-                               (90, "Memasang paket (uji)..."),
-                               (100, "Selesai")):
+        for persen, status in ((20, tr("Downloading package (test)...", "Mengunduh paket (uji)...")),
+                               (55, tr("Downloading package (test)...", "Mengunduh paket (uji)...")),
+                               (90, tr("Installing package (test)...", "Memasang paket (uji)...")),
+                               (100, tr("Done", "Selesai"))):
             _set_progres(progres, persen, status)
             time.sleep(1)
         progres['ok'] = True
@@ -265,17 +305,17 @@ def _kerja_update(info, progres):
         berkas = info.get('berkas') or {}
         paket = None
         if berkas.get('url'):
-            _set_progres(progres, 2, "Mengunduh paket...")
+            _set_progres(progres, 2, tr("Downloading package...", "Mengunduh paket..."))
             folder = tempfile.mkdtemp(prefix='catur-update-')
-            nama = os.path.basename(str(berkas.get('nama') or 'pembaruan.whl'))
-            paket = os.path.join(folder, nama or 'pembaruan.whl')
+            nama = os.path.basename(str(berkas.get('nama') or 'update.whl'))
+            paket = os.path.join(folder, nama or 'update.whl')
             _unduh_paket(berkas, paket, progres)
         else:
-            _set_progres(progres, 20, "Menyiapkan pembaruan...")
-        _set_progres(progres, 90, "Memasang paket...")
+            _set_progres(progres, 20, tr("Preparing update...", "Menyiapkan pembaruan..."))
+        _set_progres(progres, 90, tr("Installing package...", "Memasang paket..."))
         ok, pesan = _pasang_update(paket, info)
         if ok:
-            _set_progres(progres, 100, "Selesai")
+            _set_progres(progres, 100, tr("Done", "Selesai"))
             progres['ok'] = True
         else:
             progres['ok'] = False
@@ -299,7 +339,7 @@ def _popup_progres_update(info, progres):
         elif not selesai and target >= 90:
             tayang = min(99.0, tayang + 0.08)
         persen = int(tayang)
-        status = str(progres.get('status') or 'Menyiapkan...')
+        status = str(progres.get('status') or tr('Preparing...', 'Menyiapkan...'))
         kunci = (persen, status)
         if kunci != tampil:
             W, _ = lebar_kartu(60)
@@ -308,7 +348,8 @@ def _popup_progres_update(info, progres):
             baris_bar = (f"  {_bar_progres(persen, lebar_bar)} "
                          f"{BOLD}{fg(TEKS)}{persen:>3}%{NOBOLD}{RESET}")
             judul_update = potong(
-                f"Memperbarui ke v{info.get('versi', '')}", max(8, dalam - 4))
+                tr(f"Updating to v{info.get('versi', '')}",
+                   f"Memperbarui ke v{info.get('versi', '')}"), max(8, dalam - 4))
             isi = [
                 "",
                 f"  {BOLD}{fg(AKSEN_TERANG)}{judul_update}{NOBOLD}{RESET}",
@@ -319,7 +360,9 @@ def _popup_progres_update(info, progres):
                 "",
             ]
             _tampil_popup_update(isi, [],
-                                 "Mohon tunggu, jangan ditutup.", "Pembaruan")
+                                 tr("Please wait, do not close this window.",
+                                    "Mohon tunggu, jangan ditutup."),
+                                 tr("Update", "Pembaruan"))
             tampil = kunci
         if selesai and (not progres.get('ok') or persen >= 100):
             if progres.get('ok'):
@@ -334,18 +377,22 @@ def _popup_sukses_update(info):
         dalam = W - 2
         isi = [
             "",
-            f"  {BOLD}{fg(HIJAU)}Pembaruan selesai{NOBOLD}{RESET}",
+            f"  {BOLD}{fg(HIJAU)}{tr('Update complete', 'Pembaruan selesai')}{NOBOLD}{RESET}",
             "",
-            f"  {fg(TEKS)}catur-cli {BOLD}{versi}{NOBOLD} siap dipakai.{RESET}",
+            f"  {fg(TEKS)}catur-cli {BOLD}{versi}{NOBOLD} {tr('is ready to use.', 'siap dipakai.')}{RESET}",
         ]
-        isi += _baris_popup("Mulai ulang aplikasi untuk memakai versi baru.", dalam)
+        isi += _baris_popup(tr("Restart the app to use the new version.",
+                              "Mulai ulang aplikasi untuk memakai versi baru."), dalam)
         if info.get('uji'):
-            isi += _baris_popup("Mode uji: tidak ada yang dipasang.", dalam, EMAS)
+            isi += _baris_popup(tr("Test mode: nothing was installed.",
+                                  "Mode uji: tidak ada yang dipasang."), dalam, EMAS)
         isi.append("")
         _tampil_popup_update(
             isi,
-            [("Restart", 'restart', HIJAU), ("Tutup", 'tutup', PANEL_BG2)],
-            "Enter = Restart · Esc = nanti", "Pembaruan")
+            [("Restart", 'restart', HIJAU),
+             (tr("Close", "Tutup"), 'tutup', PANEL_BG2)],
+            tr("Enter = Restart · Esc = later", "Enter = Restart · Esc = nanti"),
+            tr("Update", "Pembaruan"))
         tipe, nilai = baca_input_event()
         if tipe == 'RESIZE':
             continue
@@ -369,18 +416,21 @@ def _popup_gagal_update(info, pesan):
         dalam = W - 2
         isi = [
             "",
-            f"  {BOLD}{fg((255, 120, 120))}Pembaruan gagal{NOBOLD}{RESET}",
+            f"  {BOLD}{fg((255, 120, 120))}{tr('Update failed', 'Pembaruan gagal')}{NOBOLD}{RESET}",
             "",
         ]
         isi += _baris_popup(pesan, dalam, TEKS)[:2]
         isi += _baris_popup(
-            "Coba lagi atau jalankan: pip install --upgrade catur-cli",
+            tr("Try again or run: python -m pip install --upgrade --no-cache-dir catur-cli",
+               "Coba lagi atau jalankan: python -m pip install --upgrade --no-cache-dir catur-cli"),
             dalam, TEKS_REDUP)[:2]
         isi.append("")
         _tampil_popup_update(
             isi,
-            [("Coba Lagi", 'coba', AKSEN), ("Tutup", 'tutup', PANEL_BG2)],
-            "Enter = coba lagi · Esc = tutup", "Pembaruan")
+            [(tr("Try Again", "Coba Lagi"), 'coba', AKSEN),
+             (tr("Close", "Tutup"), 'tutup', PANEL_BG2)],
+            tr("Enter = try again · Esc = close", "Enter = coba lagi · Esc = tutup"),
+            tr("Update", "Pembaruan"))
         tipe, nilai = baca_input_event()
         if tipe == 'RESIZE':
             continue
@@ -402,14 +452,14 @@ def tampilkan_popup_update(info):
     if _popup_tanya_update(info) != 'update':
         return None
     while True:
-        progres = {'persen': 0, 'status': 'Menyiapkan...',
+        progres = {'persen': 0, 'status': tr('Preparing...', 'Menyiapkan...'),
                    'selesai': False, 'ok': False, 'pesan': ''}
         t = threading.Thread(target=_kerja_update, args=(info, progres), daemon=True)
         t.start()
         _popup_progres_update(info, progres)
         if progres.get('ok'):
             return 'restart' if _popup_sukses_update(info) == 'restart' else None
-        pesan = progres.get('pesan') or "Pembaruan tidak dapat dipasang."
+        pesan = progres.get('pesan') or tr("The update could not be installed.", "Pembaruan tidak dapat dipasang.")
         if _popup_gagal_update(info, pesan) != 'coba':
             return None
 
