@@ -1,0 +1,251 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$kode": {
+        ".read": "auth != null && (!data.exists() || data.child('pemain/putih/id').val() == auth.uid || data.child('pemain/hitam/id').val() == auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('pemain/putih/id').val() == auth.uid && newData.child('status').val() == 'menunggu' && newData.child('revisi').val() == 0) || (data.exists() && !newData.exists() && data.child('pemain/putih/id').val() == auth.uid && data.child('status').val() == 'menunggu') || (data.exists() && newData.exists() && (auth.uid == data.child('pemain/putih/id').val() || auth.uid == data.child('pemain/hitam/id').val())))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['kode', 'dibuat', 'status', 'pemain', 'giliran', 'revisi', 'selesai', 'pesan', 'waktu']) && newData.child('kode').isString() && newData.child('kode').val() == $kode && newData.child('kode').val().matches(/^[0-9]{6}$/) && newData.child('dibuat').isNumber() && newData.child('dibuat').val() > 0 && newData.child('status').isString() && (newData.child('status').val() == 'menunggu' || newData.child('status').val() == 'berjalan' || newData.child('status').val() == 'selesai') && newData.child('giliran').isString() && (newData.child('giliran').val() == 'putih' || newData.child('giliran').val() == 'hitam' || newData.child('giliran').val() == 'selesai') && newData.child('revisi').isNumber() && newData.child('revisi').val() >= 0 && newData.child('selesai').isBoolean() && newData.child('pesan').isString() && newData.child('pesan').val().length <= 200 && newData.child('pemain').hasChildren(['putih']) && newData.child('pemain/putih').hasChildren(['id', 'nama', 'bergabung']) && newData.child('pemain/putih/id').isString() && newData.child('pemain/putih/id').val().length >= 8 && newData.child('pemain/putih/id').val().length <= 64 && newData.child('pemain/putih/nama').isString() && newData.child('pemain/putih/nama').val().length >= 1 && newData.child('pemain/putih/nama').val().length <= 20 && newData.child('pemain/putih/bergabung').isNumber() && newData.child('pemain/putih/bergabung').val() > 0 && newData.child('waktu').hasChildren(['menit', 'sisa']) && newData.child('waktu/menit').isNumber() && (newData.child('waktu/menit').val() == 3 || newData.child('waktu/menit').val() == 5 || newData.child('waktu/menit').val() == 10) && newData.child('waktu/sisa').hasChildren(['putih', 'hitam']) && newData.child('waktu/sisa/putih').isNumber() && newData.child('waktu/sisa/putih').val() >= 0 && newData.child('waktu/sisa/putih').val() <= 600 && newData.child('waktu/sisa/hitam').isNumber() && newData.child('waktu/sisa/hitam').val() >= 0 && newData.child('waktu/sisa/hitam').val() <= 600 && newData.child('state').hasChildren(['grid', 'rPG', 'bPKG', 'bPKnG', 'rHG', 'bHKG', 'bHKnG', 'epR', 'epC']) && (!data.exists() && newData.exists() && newData.child('revisi').val() == 0 && auth != null && newData.child('pemain/putih/id').val() == auth.uid && newData.child('status').val() == 'menunggu' && newData.child('giliran').val() == 'putih' && newData.child('selesai').val() == false && !newData.child('pemain/hitam').exists() && !newData.child('pemenang').exists() && !newData.child('waktu/jalan_sejak').exists() || data.exists() && data.child('status').val() == 'menunggu' && data.child('revisi').val() == 0 && !data.child('pemain/hitam').exists() && data.child('selesai').val() == false && newData.child('revisi').val() == data.child('revisi').val() + 1 && auth != null && newData.child('kode').val() == data.child('kode').val() && newData.child('dibuat').val() == data.child('dibuat').val() && newData.child('waktu/menit').val() == data.child('waktu/menit').val() && newData.child('pemain/putih/id').val() == data.child('pemain/putih/id').val() && newData.child('pemain/putih/nama').val() == data.child('pemain/putih/nama').val() && newData.child('pemain/putih/bergabung').val() == data.child('pemain/putih/bergabung').val() && newData.child('status').val() == 'berjalan' && newData.child('giliran').val() == 'putih' && newData.child('selesai').val() == false && newData.child('pemain/hitam').hasChildren(['id', 'nama', 'bergabung']) && newData.child('pemain/hitam/id').val() == auth.uid && newData.child('waktu/sisa/putih').val() == data.child('waktu/sisa/putih').val() && newData.child('waktu/sisa/hitam').val() == data.child('waktu/sisa/hitam').val() && newData.child('waktu/jalan_sejak').isNumber() && newData.child('waktu/jalan_sejak').val() > 0 && (newData.child('waktu/jalan_sejak').val() * 1000 <= now + 15000 && newData.child('waktu/jalan_sejak').val() * 1000 >= now - 15000) || data.exists() && data.child('status').val() == 'berjalan' && data.child('selesai').val() == false && newData.child('status').val() == 'berjalan' && data.child('pemain/hitam').hasChildren(['id', 'nama', 'bergabung']) && newData.child('pemain/hitam').hasChildren(['id', 'nama', 'bergabung']) && newData.child('revisi').val() == data.child('revisi').val() + 1 && auth != null && newData.child('kode').val() == data.child('kode').val() && newData.child('dibuat').val() == data.child('dibuat').val() && newData.child('waktu/menit').val() == data.child('waktu/menit').val() && newData.child('pemain/putih/id').val() == data.child('pemain/putih/id').val() && newData.child('pemain/putih/nama').val() == data.child('pemain/putih/nama').val() && newData.child('pemain/putih/bergabung').val() == data.child('pemain/putih/bergabung').val() && newData.child('pemain/hitam/id').val() == data.child('pemain/hitam/id').val() && newData.child('pemain/hitam/nama').val() == data.child('pemain/hitam/nama').val() && newData.child('pemain/hitam/bergabung').val() == data.child('pemain/hitam/bergabung').val() && (auth.uid == data.child('pemain/putih/id').val() || auth.uid == data.child('pemain/hitam/id').val()) && ((data.child('giliran').val() == 'putih' && newData.child('waktu/sisa/hitam').val() == data.child('waktu/sisa/hitam').val() && newData.child('waktu/sisa/putih').val() <= data.child('waktu/sisa/putih').val()) || (data.child('giliran').val() == 'hitam' && newData.child('waktu/sisa/putih').val() == data.child('waktu/sisa/putih').val() && newData.child('waktu/sisa/hitam').val() <= data.child('waktu/sisa/hitam').val())) && (((data.child('giliran').val() == 'putih' && auth.uid == data.child('pemain/putih/id').val()) || (data.child('giliran').val() == 'hitam' && auth.uid == data.child('pemain/hitam/id').val())) && ((data.child('giliran').val() == 'putih' && newData.child('giliran').val() == 'hitam') || (data.child('giliran').val() == 'hitam' && newData.child('giliran').val() == 'putih')) && newData.child('waktu/jalan_sejak').isNumber() && newData.child('waktu/jalan_sejak').val() > 0 && (newData.child('waktu/jalan_sejak').val() * 1000 <= now + 15000 && newData.child('waktu/jalan_sejak').val() * 1000 >= now - 15000) && ((newData.child('selesai').val() == false && !newData.child('pemenang').exists()) || (newData.child('selesai').val() == true && (!newData.child('pemenang').exists() || newData.child('pemenang').val() == data.child('giliran').val()))) || newData.child('selesai').val() == true && newData.child('giliran').val() == 'selesai' && newData.child('pemenang').isString() && ((auth.uid == data.child('pemain/putih/id').val() && newData.child('pemenang').val() == 'hitam') || (auth.uid == data.child('pemain/hitam/id').val() && newData.child('pemenang').val() == 'putih')) || newData.child('selesai').val() == true && newData.child('giliran').val() == data.child('giliran').val() && newData.child('pemenang').isString() && ((data.child('giliran').val() == 'putih' && newData.child('pemenang').val() == 'hitam' && newData.child('waktu/sisa/putih').val() == 0 && now >= (data.child('waktu/jalan_sejak').val() + data.child('waktu/sisa/putih').val()) * 1000 - 15000) || (data.child('giliran').val() == 'hitam' && newData.child('pemenang').val() == 'putih' && newData.child('waktu/sisa/hitam').val() == 0 && now >= (data.child('waktu/jalan_sejak').val() + data.child('waktu/sisa/hitam').val()) * 1000 - 15000)))))",
+        "kode": {
+          ".validate": "newData.isString() && newData.val() == $kode && newData.val().matches(/^[0-9]{6}$/)"
+        },
+        "dibuat": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "status": {
+          ".validate": "newData.isString() && (newData.val() == 'menunggu' || newData.val() == 'berjalan' || newData.val() == 'selesai')",
+          ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().child('pemain/hitam/id').val() == auth.uid && newData.val() == 'berjalan'"
+        },
+        "giliran": {
+          ".validate": "newData.isString() && (newData.val() == 'putih' || newData.val() == 'hitam' || newData.val() == 'selesai')",
+          ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().child('pemain/hitam/id').val() == auth.uid && newData.val() == 'putih'"
+        },
+        "revisi": {
+          ".validate": "newData.isNumber() && newData.val() >= 0",
+          ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().child('pemain/hitam/id').val() == auth.uid && newData.val() == 1"
+        },
+        "selesai": {
+          ".validate": "newData.isBoolean()"
+        },
+        "pesan": {
+          ".validate": "newData.isString() && newData.val().length <= 200",
+          ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().child('pemain/hitam/id').val() == auth.uid"
+        },
+        "pemenang": {
+          ".validate": "newData.isString() && (newData.val() == 'putih' || newData.val() == 'hitam')"
+        },
+        "pesan_tipe": {
+          ".validate": "newData.isString() && (newData.val() == 'info' || newData.val() == 'warn' || newData.val() == 'ok' || newData.val() == 'bad' || newData.val() == 'bot')",
+          ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().child('pemain/hitam/id').val() == auth.uid && newData.val() == 'ok'"
+        },
+        "pemain": {
+          "putih": {
+            "id": {
+              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64"
+            },
+            "nama": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "bergabung": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$lain": {
+              ".validate": false
+            }
+          },
+          "hitam": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'nama', 'bergabung']) && newData.child('id').isString() && newData.child('id').val().length >= 8 && newData.child('id').val().length <= 64 && newData.child('nama').isString() && newData.child('nama').val().length >= 1 && newData.child('nama').val().length <= 20 && newData.child('bergabung').isNumber() && newData.child('bergabung').val() > 0)",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64"
+            },
+            "nama": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "bergabung": {
+              ".validate": "newData.isNumber() && newData.val() > 0"
+            },
+            "$lain": {
+              ".validate": false
+            },
+            ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.hasChildren(['id', 'nama', 'bergabung']) && !data.exists() && newData.child('id').val() == auth.uid"
+          },
+          "$lain": {
+            ".validate": false
+          }
+        },
+        "waktu": {
+          "menit": {
+            ".validate": "newData.isNumber() && (newData.val() == 3 || newData.val() == 5 || newData.val() == 10)"
+          },
+          "sisa": {
+            "putih": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+            },
+            "hitam": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+            },
+            "$lain": {
+              ".validate": false
+            }
+          },
+          "jalan_sejak": {
+            ".validate": "newData.isNumber() && newData.val() > 0",
+            ".write": "auth != null && root.child('rooms').child($kode).child('status').val() == 'menunggu' && root.child('rooms').child($kode).child('revisi').val() == 0 && !root.child('rooms').child($kode).child('pemain/hitam').exists() && root.child('rooms').child($kode).child('selesai').val() == false && newData.parent().parent().child('pemain/hitam/id').val() == auth.uid"
+          },
+          "$lain": {
+            ".validate": false
+          }
+        },
+        "riwayat": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          }
+        },
+        "tangkap_putih": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().matches(/^[prnbqkPRNBQK]$/)"
+          }
+        },
+        "tangkap_hitam": {
+          "$i": {
+            ".validate": "newData.isString() && newData.val().matches(/^[prnbqkPRNBQK]$/)"
+          }
+        },
+        "terakhir": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['dari', 'ke', 'notasi', 'oleh', 'waktu']) && newData.child('notasi').isString() && newData.child('notasi').val().length <= 20 && newData.child('oleh').isString() && newData.child('oleh').val().length >= 8 && newData.child('waktu').isNumber() && newData.child('waktu').val() > 0)",
+          "dari": {
+            "$i": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7"
+            }
+          },
+          "ke": {
+            "$i": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7"
+            }
+          },
+          "notasi": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "oleh": {
+            ".validate": "newData.isString() && newData.val().length >= 8"
+          },
+          "waktu": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "$lain": {
+            ".validate": false
+          }
+        },
+        "state": {
+          "grid": {
+            "$r": {
+              "$c": {
+                ".validate": "newData.isString() && newData.val().matches(/^[prnbqkPRNBQK.]$/)"
+              }
+            }
+          },
+          "rPG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "bPKG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "bPKnG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "rHG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "bHKG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "bHKnG": {
+            ".validate": "newData.isBoolean()"
+          },
+          "epR": {
+            ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 7"
+          },
+          "epC": {
+            ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 7"
+          },
+          "$lain": {
+            ".validate": false
+          }
+        },
+        "$lain": {
+          ".validate": false
+        }
+      }
+    },
+    "training": {
+      "games": {
+        ".read": "auth != null",
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.child('uid').isString() && newData.child('uid').val() == auth.uid && (!data.exists() || data.child('uid').isString() && data.child('uid').val() == auth.uid)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'ts', 'mode', 'level', 'hasil', 'langkah', 'uid']) && newData.child('id').isString() && newData.child('id').val() == $id && newData.child('id').val().length <= 32 && newData.child('uid').isString() && newData.child('uid').val() == auth.uid && newData.child('uid').val().length >= 8 && newData.child('uid').val().length <= 64 && newData.child('ts').isNumber() && newData.child('ts').val() > 0 && newData.child('mode').isString() && (newData.child('mode').val() == 'bot' || newData.child('mode').val() == 'online') && newData.child('level').isNumber() && newData.child('level').val() >= 0 && newData.child('level').val() <= 3 && newData.child('hasil').isString() && (newData.child('hasil').val() == 'putih' || newData.child('hasil').val() == 'hitam' || newData.child('hasil').val() == 'remis') && newData.child('langkah').isString() && newData.child('langkah').val().length > 0 && newData.child('langkah').val().length <= 4000 && (!newData.hasChild('buka') || (newData.child('buka').isString() && newData.child('buka').val().length <= 40)) && (!newData.hasChild('gaya') || (newData.child('gaya').isString() && newData.child('gaya').val().length <= 20)))",
+          "id": {
+            ".validate": "newData.isString() && newData.val() == $id && newData.val().length <= 32"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val() == auth.uid && newData.val().length >= 8 && newData.val().length <= 64"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
+          },
+          "mode": {
+            ".validate": "newData.isString() && (newData.val() == 'bot' || newData.val() == 'online')"
+          },
+          "level": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "hasil": {
+            ".validate": "newData.isString() && (newData.val() == 'putih' || newData.val() == 'hitam' || newData.val() == 'remis')"
+          },
+          "langkah": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+          },
+          "buka": {
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+          },
+          "gaya": {
+            ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20)"
+          },
+          "$lain": {
+            ".validate": false
+          }
+        }
+      },
+      "model": {
+        ".read": "auth != null",
+        ".write": false,
+        ".validate": "!newData.exists() || (newData.hasChildren(['versi', 'diperbarui', 'versi_app', 'n_games', 'n_samples', 'terakhir', 'model_json']) && newData.child('versi').isNumber() && newData.child('versi').val() >= 1 && newData.child('diperbarui').isNumber() && newData.child('diperbarui').val() > 0 && newData.child('versi_app').isString() && newData.child('versi_app').val().length >= 1 && newData.child('versi_app').val().length <= 20 && newData.child('n_games').isNumber() && newData.child('n_games').val() >= 0 && newData.child('n_samples').isNumber() && newData.child('n_samples').val() >= 0 && newData.child('terakhir').isNumber() && newData.child('terakhir').val() >= 0 && newData.child('model_json').isString() && newData.child('model_json').val().length > 0 && newData.child('model_json').val().length <= 200000)",
+        "versi": {
+          ".validate": "newData.isNumber() && newData.val() >= 1"
+        },
+        "diperbarui": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "versi_app": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+        },
+        "n_games": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "n_samples": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "terakhir": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "model_json": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200000"
+        },
+        "$lain": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
