@@ -1,6 +1,7 @@
 import math
 import random
 
+from . import bots as bots_mod
 from . import ml as ml_mod
 from . import opening as opening_mod
 
@@ -1352,7 +1353,7 @@ def _pilih_taktis_bot(dinilai, rencana, putih_bot, gaya, gaya_info):
 
 def pilih_langkah_bot(level_ai, riwayat=None, sesi=None, putih_bot=None):
     if putih_bot is None:
-        if sesi is not None and getattr(sesi, 'mode', 'bot') == 'bot':
+        if sesi is not None and getattr(sesi, 'mode', 'bot') in ('bot', 'coach'):
             putih_bot = (getattr(sesi, 'warna_kamu', 'putih') == 'hitam')
         else:
             putih_bot = False
@@ -1361,6 +1362,9 @@ def pilih_langkah_bot(level_ai, riwayat=None, sesi=None, putih_bot=None):
     if not langkah_bot:
         return None
     gaya_info = opening_mod.GAYA_BOT.get(level_ai, opening_mod.GAYA_BOT[2])
+    elo_bot = getattr(sesi, 'elo_bot', None) if sesi is not None else None
+    if elo_bot is not None:
+        gaya_info = bots_mod.parameter_elo(elo_bot, gaya_info)
     riwayat = list(riwayat or [])
 
     if len(riwayat) <= 28:
