@@ -24,7 +24,7 @@ from .review_ui import mainkan_ulasan
 
 from .tui import (
     AKSEN, ARAH, BOLD, EMAS, NAMA_IKON, NOBOLD, PENGATURAN, RESET, STATUS_STYLE, TEKS,
-    TEKS_REDUP, TEMA, _baris_tombol, baca_input_event, bungkus_teks, cek_tombol, fg,
+    TEKS_REDUP, _baris_tombol, baca_input_event, bungkus_teks, cek_tombol, fg,
     glyph, ke_papan, layar_kartu, lebar_kartu, minta_teks, papan_terbalik,
     pesan_sementara, pilih_waktu_room, potong, tengah, terjemahkan_input, tulis_frame,
 )
@@ -702,7 +702,7 @@ def mainkan_online(sesi):
 
         aksi_tombol = cek_tombol(*nilai) if tipe == 'MOUSE' else None
 
-        peta_tombol = {'undo': 'u', 'ulang': 'r', 'tema': 't', 'ikon': 'i', 'baru': 'n'}
+        peta_tombol = {'undo': 'u', 'ulang': 'r', 'ikon': 'i', 'baru': 'n'}
         if aksi_tombol in peta_tombol:
             tipe, nilai = 'KEY', peta_tombol[aksi_tombol]
         if sesi.tertunda and not ((tipe == 'KEY' and nilai == sesi.tertunda)
@@ -736,8 +736,6 @@ def mainkan_online(sesi):
             elif nilai == 'u':
                 sesi.set(tr("Undo is not available in online mode.",
                             "Undo tidak tersedia di mode online."), 'warn')
-            elif nilai == 't':
-                PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
             elif nilai == 'i':
                 PENGATURAN['ikon'] = (PENGATURAN['ikon'] + 1) % len(NAMA_IKON)
             elif nilai == 'ESC':

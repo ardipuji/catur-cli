@@ -14,8 +14,8 @@ from .game import (
 )
 
 from .tui import (
-    AKSEN, BOLD, EMAS, NOBOLD, PANEL_BG2, PENGATURAN,
-    PUTIH_FG, RESET, SEL_BG, TEKS, TEKS_REDUP, TEMA, TRACK_BAR, _bar_progres,
+    AKSEN, BOLD, EMAS, NOBOLD, PANEL_BG2,
+    PUTIH_FG, RESET, SEL_BG, TEKS, TEKS_REDUP, TRACK_BAR, _bar_progres,
     _baris_tombol, _set_progres, _susun_tombol, baca_input_event, bangun_papan,
     baris_huruf, baris_sel, bg, bungkus_teks, cek_tombol, fg, hitung_layout, isi_ke,
     isi_panel, ke_tampilan, layar_kartu, lebar_kartu, panjang_terlihat, papan_terbalik,
@@ -85,6 +85,7 @@ class Ulasan:
         self.mode = sesi.mode
         self.warna_kamu = sesi.warna_kamu
         self.nama_lawan = sesi.nama_lawan
+        self.nama_bot = getattr(sesi, 'nama_bot', None) or sesi.nama_lawan
         self.riwayat = list(sesi.riwayat)
         self.snapshots = buat_snapshot_riwayat(self.riwayat)
         self.total = len(self.snapshots) - 1
@@ -340,8 +341,6 @@ def mainkan_ulasan(sesi):
                     _lompat_ulasan(u, 0)
                 elif nilai in ('END', 'e'):
                     _lompat_ulasan(u, u.total)
-                elif nilai == 't':
-                    PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
             elif tipe == 'MOUSE':
                 if aksi == 'ul_sebelum':
                     _mundur_ulasan(u)
@@ -351,8 +350,6 @@ def mainkan_ulasan(sesi):
                     _lompat_ulasan(u, 0)
                 elif aksi == 'ul_akhir':
                     _lompat_ulasan(u, u.total)
-                elif aksi == 'tema':
-                    PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
                 elif aksi == 'menu':
                     return
     finally:
@@ -488,15 +485,9 @@ def tombol_ulasan(lebar_bawah):
                (tr("NEXT ▶", "SESUDAH ▶"), 'ul_sesudah', AKSEN)]
     else:
         nav = [("◀", 'ul_sebelum', AKSEN), ("▶", 'ul_sesudah', AKSEN)]
-    if lebar_bawah >= 56:
-        utilitas = [(tr("START", "AWAL"), 'ul_awal', PANEL_BG2),
-                    (tr("END", "AKHIR"), 'ul_akhir', PANEL_BG2),
-                    (tr("THEME", "TEMA"), 'tema', PANEL_BG2),
-                    ("MENU", 'menu', EMAS)]
-    else:
-        utilitas = [(tr("START", "AWAL"), 'ul_awal', PANEL_BG2),
-                    (tr("END", "AKHIR"), 'ul_akhir', PANEL_BG2),
-                    (tr("THEME", "TEMA"), 'tema', PANEL_BG2), ("MENU", 'menu', EMAS)]
+    utilitas = [(tr("START", "AWAL"), 'ul_awal', PANEL_BG2),
+                (tr("END", "AKHIR"), 'ul_akhir', PANEL_BG2),
+                ("MENU", 'menu', EMAS)]
     return nav + utilitas
 
 def layout_ulasan():
@@ -721,7 +712,12 @@ def bangun_frame_ulasan(u, sembunyi=()):
     terbalik = papan_terbalik(f)
     pad = " " * (L.x0 - 1)
     lebar_bawah = L.bw if L.nama == 'tegak' else L.bw + L.gap + L.pw
-    lawan = "Bot" if u.mode == 'bot' else potong(str(u.nama_lawan), 12)
+    if u.mode == 'bot':
+        lawan = potong(str(u.nama_bot or u.nama_lawan or "Bot"), 14)
+    elif u.mode == 'coach':
+        lawan = tr("Coach", "Pelatih")
+    else:
+        lawan = potong(str(u.nama_lawan), 12)
 
     def teks_akurasi(putih):
         a = u.akurasi_putih if putih else u.akurasi_hitam
@@ -771,8 +767,8 @@ def bangun_frame_ulasan(u, sembunyi=()):
         y = len(garis) + 1
         garis.append(pad + isi_ke(_baris_tombol(row, L.x0, y), lebar_bawah))
     if baris_layar - len(garis) >= 1:
-        hint = tr('←/→ or A/D to step · R summary · T theme · M menu',
-                  '←/→ atau A/D putar · R ringkasan · T tema · M menu')
+        hint = tr('←/→ or A/D to step · R summary · M menu',
+                  '←/→ atau A/D putar · R ringkasan · M menu')
         if panah:
             tambahan = tr(' · Green arrow = best move', ' · Panah hijau = langkah terbaik')
             if panjang_terlihat(hint + tambahan) <= lebar_bawah:
