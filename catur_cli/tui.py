@@ -146,8 +146,11 @@ def _baca_windows_siap(teks=False):
                     return ('KEY', ch if teks else ch.lower())
         elif rec.EventType == 0x0002:
             me = rec.Event.MouseEvent
-
-            if me.dwEventFlags == 0 and (me.dwButtonState & 0x0001):
+            if me.dwEventFlags == 0x0004:
+                delta = ctypes.c_short((me.dwButtonState >> 16) & 0xFFFF).value
+                if delta:
+                    return ('WHEEL', 1 if delta > 0 else -1)
+            elif me.dwEventFlags == 0 and (me.dwButtonState & 0x0001):
                 return ('MOUSE', (me.dwMousePosition.X + 1, me.dwMousePosition.Y + 1))
         elif rec.EventType == 0x0004:
             return ('RESIZE', None)
@@ -188,8 +191,14 @@ def _baca_unix(timeout=None, teks=False):
                 if seq[-1] == 'M':
                     try:
                         tombol, x, y = seq[2:-1].split(';')
-                        if int(tombol) == 0:
+                        kode = int(tombol)
+                        dasar = kode & ~28
+                        if dasar == 0:
                             return ('MOUSE', (int(x), int(y)))
+                        if dasar == 64:
+                            return ('WHEEL', 1)
+                        if dasar == 65:
+                            return ('WHEEL', -1)
                     except ValueError:
                         pass
                 continue
@@ -1127,8 +1136,12 @@ def pilih_opsi(judul, ket, opsi, aktif=0, petunjuk=""):
         lines.append("")
         y = len(lines) + 1
         lines.append(pad + _baris_tombol([(tr("BACK", "KEMBALI"), 'kembali', PANEL_BG2)], x0, y))
-        lines.append(pad + f"{fg(TEKS_REDUP)}"
-                     f"{potong(petunjuk or tr('Tap an option, or use ↑↓ + Enter / a number. Esc to go back.', 'Ketuk pilihan, atau ↑↓ + Enter / angka. Esc kembali.'), W)}{RESET}")
+        baku = tr('Tap an option, or use ↑↓ + Enter / a number. Esc to go back.',
+                  'Ketuk pilihan, atau ↑↓ + Enter / angka. Esc kembali.')
+        pendek = tr('↑↓ choose · Enter pick · Esc back',
+                    '↑↓ pilih · Enter pilih · Esc kembali')
+        hint = petunjuk or (pendek if W < 56 else baku)
+        lines.append(pad + f"{fg(TEKS_REDUP)}{potong(hint, W)}{RESET}")
         tulis_frame(lines)
         tipe, nilai = baca_input_event()
 
@@ -1161,8 +1174,8 @@ def pilih_warna():
          tr("You move first — white pieces are at the bottom",
             "Kamu melangkah dulu — bidak putih di bawah")),
         ('hitam', tr("BLACK", "HITAM"),
-         tr("White bot moves first — the board is flipped",
-            "Bot PUTIH melangkah dulu — papan diputar")),
+         tr("Opponent moves first — the board is flipped",
+            "Lawan melangkah dulu — papan diputar")),
         ('acak', tr("RANDOM", "ACAK"),
          tr("Fair and random — white or black is chosen for you",
             "Adil & acak — putih atau hitam dipilih untukmu")),
@@ -1204,18 +1217,19 @@ def halaman_pintasan():
         (tr("Gameplay", "Permainan"), [
             (tr("Click / Enter", "Klik / Enter"), tr("select a piece, then a destination square", "pilih bidak lalu kotak tujuan")),
             ("← ↑ ↓ →", tr("move the board cursor", "gerak kursor papan")),
-            ("U", tr("undo (vs bot)", "undo (lawan bot)")),
+            ("U", tr("undo (vs bot / coach)", "undo (lawan bot / pelatih)")),
             ("R", tr("restart · review after the game", "ulang · ulasan setelah selesai")),
             ("N", tr("play again (after the game)", "main lagi (setelah selesai)")),
-            ("T", tr("change theme", "ganti tema")),
+            ("C", tr("ask the coach for an opinion (coach mode)", "tanya pendapat pelatih (mode pelatih)")),
             ("L", tr("change language", "ganti bahasa")),
             ("M / Q", tr("back to menu / quit", "kembali ke menu / keluar")),
         ]),
         (tr("Menu", "Menu"), [
             ("↑ ↓ / W S", tr("choose a mode", "pilih mode")),
             ("Enter", tr("start (or press Start)", "jalankan (atau Mulai)")),
-            ("1 2 3", tr("bot EASY / MEDIUM / HARD", "bot EASY / MED / HARD")),
-            ("4 / 5", tr("create / join a room", "buat / masuk room")),
+            ("1", tr("play bot gallery", "galeri lawan bot")),
+            ("2", tr("online 1 vs 1", "online 1 vs 1")),
+            ("3", tr("play with coach", "bermain dengan pelatih")),
             ("T", tr("change theme", "ganti tema")),
             ("L", tr("change language", "ganti bahasa")),
             ("Q", tr("quit", "keluar")),
@@ -1223,7 +1237,6 @@ def halaman_pintasan():
         (tr("Review", "Ulasan"), [
             ("←/→ / A/D", tr("step through moves", "putar langkah")),
             ("R", tr("jump back to the start", "kembali ke awal")),
-            ("T", tr("change theme", "ganti tema")),
             (tr("Green arrow", "Panah hijau"), tr("best move suggestion", "saran langkah terbaik")),
             ("M / Esc", tr("go back", "kembali")),
         ]),
@@ -1231,7 +1244,7 @@ def halaman_pintasan():
             (tr("Tap", "Ketuk"), tr("board, menu, buttons", "papan, menu, tombol")),
             ("Keyboard", tr("type names and room codes", "ketik nama & kode")),
             ("", tr("no on-screen keyboard", "tanpa keyboard layar")),
-            (tr("Theme", "Tema"), tr("THEME button", "tombol TEMA")),
+            (tr("Theme", "Tema"), tr("THEME button on the main menu", "tombol TEMA di menu utama")),
         ]),
     ]
 

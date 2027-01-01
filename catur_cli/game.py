@@ -10,7 +10,7 @@ from .engine import (
 
 from .tui import (
     AKSEN, ARAH, BOLD, EMAS, HIJAU, HITAM_FG, NOBOLD, PANEL_BG, PANEL_BG2,
-    PENGATURAN, PUTIH_FG, RESET, SEL_BG, STATUS_STYLE, TEKS, TEKS_REDUP, TEMA,
+    PUTIH_FG, RESET, SEL_BG, STATUS_STYLE, TEKS, TEKS_REDUP,
     _baris_tombol, _susun_tombol, baca_input_event, bangun_papan, baris_huruf,
     baris_sel, bg, bungkus_teks, cek_tombol, fg, glyph, hitung_layout, isi_ke,
     isi_panel, ke_papan, ke_tampilan, panjang_terlihat, papan_terbalik, potong,
@@ -20,22 +20,54 @@ from .tui import (
 from .i18n import nama_bidak, tr
 
 from . import opening as opening_mod
+from . import bots as bots_mod
+from . import coach as coach_mod
+from . import coach_analysis as coach_ai_mod
+from . import coach_ui
 
 from . import engine
 from . import tui
 
+def mode_lokal(sesi):
+    return getattr(sesi, 'mode', 'bot') in ('bot', 'coach')
+
 class Sesi:
     def __init__(self, level=1, mode='bot', warna_kamu='putih', kode_room=None,
-                 nama_lawan='Bot', id_pemain=None):
+                 nama_lawan='Bot', id_pemain=None, bot=None, coach=None):
+        if isinstance(bot, dict):
+            mode = 'bot'
+            level = bots_mod.level_bot(bot)
+        elif isinstance(coach, dict):
+            mode = 'coach'
+            level = int(coach.get('level', 2) or 2)
         self.level = level
+        self.bot = bot if isinstance(bot, dict) else None
+        self.coach = coach if isinstance(coach, dict) else None
         self.nama_level = ("ONLINE" if mode == 'online'
                            else NAMA_LEVEL.get(level, "EASY"))
         self.mode = mode
         self.warna_kamu = 'hitam' if warna_kamu == 'hitam' else 'putih'
         self.kode_room = kode_room
-        self.nama_lawan = nama_lawan
         self.id_pemain = id_pemain
         self.revisi = -1
+
+        if self.bot is not None:
+            self.nama_bot = bots_mod.nama_bot(self.bot)
+            self.elo_bot = bots_mod.elo_bot(self.bot)
+        elif mode == 'coach':
+            self.nama_bot = coach_mod.nama_pelatih()
+            self.elo_bot = None
+        else:
+            self.nama_bot = NAMA_LEVEL.get(level, "EASY")
+            self.elo_bot = None
+
+        if mode == 'coach':
+            self.nama_lawan = (nama_lawan if nama_lawan and nama_lawan != 'Bot'
+                               else self.nama_bot)
+        elif self.bot is not None:
+            self.nama_lawan = self.nama_bot
+        else:
+            self.nama_lawan = nama_lawan
 
         self.batas_menit = 0
         self.sisa_putih = 0.0
@@ -55,9 +87,11 @@ class Sesi:
         self.tangkap_hitam = []
         self.undo = []
         self.tertunda = None
+        self.pesan_coach = (coach_mod.pesan_awal_pelatih()
+                            if mode == 'coach' else None)
 
         self.gaya_bot = (opening_mod.nama_gaya(level)
-                         if mode == 'bot' else None)
+                         if mode in ('bot', 'coach') else None)
         self.pembukaan_bot = None
         self._buka_id = None
         self._buka_nama_diumumkan = None
@@ -70,6 +104,12 @@ class Sesi:
         elif self.warna_kamu == 'putih':
             self.status = (tr("Your turn (WHITE). Click one of your pieces to see its moves.",
                               "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah."), 'info')
+        elif mode == 'coach':
+            self.status = (tr("You are BLACK — the Coach (WHITE) moves first.",
+                              "Kamu HITAM — Pelatih (PUTIH) melangkah lebih dulu."), 'info')
+        elif self.bot is not None:
+            self.status = (tr(f"You are BLACK — {self.nama_bot} (WHITE) moves first.",
+                              f"Kamu HITAM — {self.nama_bot} (PUTIH) melangkah lebih dulu."), 'info')
         else:
             self.status = (tr("You are BLACK — the WHITE bot moves first.",
                               "Kamu HITAM — bot PUTIH melangkah lebih dulu."), 'info')
@@ -164,12 +204,14 @@ def _baris_tangkapan(sesi):
     if sesi.mode == 'online':
         return (baris_tangkap(tr("White", "Putih"), sesi.tangkap_hitam, PUTIH_FG, selisih),
                 baris_tangkap(tr("Black", "Hitam"), sesi.tangkap_putih, HITAM_FG, -selisih))
+    lawan = (tr("Coach", "Pelatih") if sesi.mode == 'coach'
+             else potong(str(getattr(sesi, 'nama_bot', 'Bot')), 5))
     if sesi.warna_kamu == 'putih':
         return (baris_tangkap(tr("You", "Kamu"), sesi.tangkap_hitam, PUTIH_FG, selisih),
-                baris_tangkap("Bot", sesi.tangkap_putih, HITAM_FG, -selisih))
+                baris_tangkap(lawan, sesi.tangkap_putih, HITAM_FG, -selisih))
 
     return (baris_tangkap(tr("You", "Kamu"), sesi.tangkap_putih, HITAM_FG, -selisih),
-            baris_tangkap("Bot", sesi.tangkap_hitam, PUTIH_FG, selisih))
+            baris_tangkap(lawan, sesi.tangkap_hitam, PUTIH_FG, selisih))
 
 def pilihan_promosi():
     return [('Q', nama_bidak('q')), ('R', nama_bidak('r')),
@@ -310,12 +352,23 @@ def lakukan_langkah_pemain(sesi, asal, tujuan):
     sesi.langkah_valid = set()
     sesi.skak_pos = set()
 
+    analisis = None
+    if sesi.mode == 'coach':
+        try:
+            analisis = coach_ai_mod.analisis_langkah(
+                r1, c1, r2, c2, sesi.warna_kamu == 'putih', promosi)
+        except Exception:
+            analisis = None
+
     kerjakan_langkah(sesi, r1, c1, r2, c2, promosi)
+    if analisis:
+        sesi.pesan_coach = analisis.get('pesan')
 
     lawan_putih = (sesi.warna_kamu != 'putih')
     lawan_ada_langkah = bool(dapatkan_semua_langkah_sah(lawan_putih))
     lawan_skak = sedang_skak(lawan_putih)
     sesi.skak_pos = hitung_skak_pos()
+    nama_lawan = _nama_lawan_permainan(sesi)
 
     if not lawan_ada_langkah:
         sesi.selesai = True
@@ -323,12 +376,12 @@ def lakukan_langkah_pemain(sesi, asal, tujuan):
         if lawan_skak:
             sesi.riwayat[-1] += '#'
             sesi.pemenang = sesi.warna_kamu
-            sesi.set(tr(f"CHECKMATE! Congratulations, you defeated the {sesi.nama_level} Bot!",
-                        f"SKAKMAT! Selamat, kamu mengalahkan Bot {sesi.nama_level}!"), 'ok')
+            sesi.set(tr(f"CHECKMATE! Congratulations, you defeated {nama_lawan}!",
+                        f"SKAKMAT! Selamat, kamu mengalahkan {nama_lawan}!"), 'ok')
         else:
             sesi.pemenang = None
-            sesi.set(tr("DRAW (stalemate) — the bot has no legal moves.",
-                        "REMIS (stalemate) — bot tidak punya langkah sah."), 'warn')
+            sesi.set(tr(f"DRAW (stalemate) — {nama_lawan} has no legal moves.",
+                        f"REMIS (stalemate) — {nama_lawan} tidak punya langkah sah."), 'warn')
         return
 
     if lawan_skak:
@@ -338,12 +391,28 @@ def lakukan_langkah_pemain(sesi, asal, tujuan):
 def _warna_bot(sesi):
     return 'putih' if sesi.warna_kamu == 'hitam' else 'hitam'
 
+def _nama_lawan_permainan(sesi):
+    if sesi.mode == 'coach':
+        return coach_mod.nama_pelatih()
+    if getattr(sesi, 'bot', None) is not None:
+        return sesi.nama_bot
+    return f"Bot {sesi.nama_level}"
+
+def _label_bot(sesi):
+    if sesi.mode == 'coach':
+        tingkat = coach_mod.nama_tingkat(getattr(sesi, 'coach', None))
+        return f"{coach_mod.nama_pelatih()} ({tingkat})"
+    if getattr(sesi, 'bot', None) is not None:
+        elo = getattr(sesi, 'elo_bot', None)
+        return f"{sesi.nama_bot} ({elo})" if elo else sesi.nama_bot
+    return f"Bot ({sesi.nama_level} · {sesi.gaya_bot})"
+
 def giliran_bot(sesi):
     warna_bot = _warna_bot(sesi)
     putih_bot = (warna_bot == 'putih')
     sesi.giliran = warna_bot
-    sesi.set(tr(f"Bot ({sesi.nama_level} · {sesi.gaya_bot}) is thinking...",
-                f"Bot ({sesi.nama_level} · {sesi.gaya_bot}) sedang berpikir..."), 'bot')
+    label = _label_bot(sesi)
+    sesi.set(tr(f"{label} is thinking...", f"{label} sedang berpikir..."), 'bot')
     render(sesi)
 
     sesi._info_buku = None
@@ -356,17 +425,18 @@ def giliran_bot(sesi):
         time.sleep(sisa)
 
     sesi.giliran = sesi.warna_kamu
+    nama_lawan = _nama_lawan_permainan(sesi)
     if not langkah:
         sesi.selesai = True
         sesi.giliran = 'selesai'
         if sedang_skak(putih_bot):
             sesi.pemenang = sesi.warna_kamu
-            sesi.set(tr(f"CHECKMATE! Bot ({sesi.nama_level}) has no legal moves — you win!",
-                        f"SKAKMAT! Bot ({sesi.nama_level}) tidak punya langkah sah — kamu menang!"), 'ok')
+            sesi.set(tr(f"CHECKMATE! {nama_lawan} has no legal moves — you win!",
+                        f"SKAKMAT! {nama_lawan} tidak punya langkah sah — kamu menang!"), 'ok')
         else:
             sesi.pemenang = None
-            sesi.set(tr("DRAW (stalemate) — the bot has no legal moves.",
-                        "REMIS (stalemate) — bot tidak punya langkah sah."), 'warn')
+            sesi.set(tr(f"DRAW (stalemate) — {nama_lawan} has no legal moves.",
+                        f"REMIS (stalemate) — {nama_lawan} tidak punya langkah sah."), 'warn')
         return
 
     br1, bc1, br2, bc2 = langkah
@@ -378,8 +448,17 @@ def giliran_bot(sesi):
     sesi.skak_pos = hitung_skak_pos()
     info_makan = (tr(f" (captured {glyph(tangkap)})", f" (memakan {glyph(tangkap)})")
                   if tangkap != '.' else "")
-    awalan_buku = ((tr(f"Bot plays {info_buku}: ", f"Bot membuka {info_buku}: ")
-                    if info_buku else tr("Bot plays ", "Bot melangkah ")))
+    if sesi.mode == 'coach':
+        awalan_buku = ((tr(f"Coach opens {info_buku}: ", f"Pelatih membuka {info_buku}: ")
+                        if info_buku else tr("Coach plays ", "Pelatih melangkah ")))
+    elif getattr(sesi, 'bot', None) is not None:
+        awalan_buku = ((tr(f"{sesi.nama_bot} opens {info_buku}: ",
+                           f"{sesi.nama_bot} membuka {info_buku}: ")
+                        if info_buku else tr(f"{sesi.nama_bot} plays ",
+                                             f"{sesi.nama_bot} melangkah ")))
+    else:
+        awalan_buku = ((tr(f"Bot plays {info_buku}: ", f"Bot membuka {info_buku}: ")
+                        if info_buku else tr("Bot plays ", "Bot melangkah ")))
 
     if not pemain_ada_langkah:
         sesi.selesai = True
@@ -387,18 +466,27 @@ def giliran_bot(sesi):
         if pemain_skak:
             sesi.riwayat[-1] += '#'
             sesi.pemenang = warna_bot
-            sesi.set(tr(f"CHECKMATE! Bot ({sesi.nama_level}) wins with {notasi}.",
-                        f"SKAKMAT! Bot ({sesi.nama_level}) menang dengan {notasi}."), 'bad')
+            sesi.set(tr(f"CHECKMATE! {nama_lawan} wins with {notasi}.",
+                        f"SKAKMAT! {nama_lawan} menang dengan {notasi}."), 'bad')
         else:
             sesi.pemenang = None
             sesi.set(tr("DRAW (stalemate) — you have no legal moves.",
                         "REMIS (stalemate) — kamu tidak punya langkah sah."), 'warn')
         return
 
+    komentar = (coach_ai_mod.komentar_langkah_pelatih(notasi, tangkap, pemain_skak, sesi)
+                if sesi.mode == 'coach' else "")
     if pemain_skak:
         sesi.riwayat[-1] += '+'
-        sesi.set(tr(f"{awalan_buku}{notasi}{info_makan} — CHECK! Protect your king.",
-                    f"{awalan_buku}{notasi}{info_makan} — SKAK! Lindungi rajamu."), 'warn')
+        if komentar:
+            sesi.set(tr(f"{awalan_buku}{notasi}{info_makan} — CHECK! {komentar}",
+                        f"{awalan_buku}{notasi}{info_makan} — SKAK! {komentar}"), 'warn')
+        else:
+            sesi.set(tr(f"{awalan_buku}{notasi}{info_makan} — CHECK! Protect your king.",
+                        f"{awalan_buku}{notasi}{info_makan} — SKAK! Lindungi rajamu."), 'warn')
+    elif komentar:
+        sesi.set(tr(f"{awalan_buku}{notasi}{info_makan}. {komentar} Your turn!",
+                    f"{awalan_buku}{notasi}{info_makan}. {komentar} Giliranmu!"), 'info')
     else:
         sesi.set(tr(f"{awalan_buku}{notasi}{info_makan}. Your turn!",
                     f"{awalan_buku}{notasi}{info_makan}. Giliranmu!"), 'info')
@@ -452,8 +540,9 @@ def klik_kotak(sesi, r, c):
         sesi.set(tr("It is not your turn — wait for your opponent's move.",
                     "Bukan giliranmu — tunggu langkah lawan."), 'warn')
         return
-    if sesi.mode == 'bot' and sesi.giliran != sesi.warna_kamu:
-        sesi.set(tr("Wait for the bot to move.", "Tunggu bot melangkah dulu."), 'warn')
+    if mode_lokal(sesi) and sesi.giliran != sesi.warna_kamu:
+        sesi.set(tr("Wait for the opponent to move.",
+                    "Tunggu lawan melangkah dulu."), 'warn')
         return
 
     putih_kamu = (sesi.warna_kamu == 'putih')
@@ -504,6 +593,7 @@ def batalkan_langkah(sesi):
     sesi.pemenang = None
     sesi.giliran = sesi.warna_kamu
     sesi.skak_pos = hitung_skak_pos()
+    sesi.pesan_coach = None
     sesi.set(tr("Last move undone. It is your turn again.",
                 "Langkah terakhir dibatalkan. Giliranmu lagi."), 'info')
 
@@ -519,27 +609,42 @@ def perlu_konfirmasi(sesi, tombol, pesan):
         return False
     return True
 
-def mainkan(level, warna_kamu='putih'):
+def _pesan_giliran_awal(sesi):
+    if sesi.warna_kamu == 'putih':
+        return tr("Your turn (WHITE). Click one of your pieces to see its moves.",
+                  "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah.")
+    if sesi.mode == 'coach':
+        return tr("You are BLACK — the Coach (WHITE) moves first.",
+                  "Kamu HITAM — Pelatih (PUTIH) melangkah lebih dulu.")
+    if getattr(sesi, 'bot', None) is not None:
+        return tr(f"You are BLACK — {sesi.nama_bot} (WHITE) moves first.",
+                  f"Kamu HITAM — {sesi.nama_bot} (PUTIH) melangkah lebih dulu.")
+    return tr("You are BLACK — the WHITE bot moves first.",
+              "Kamu HITAM — bot PUTIH melangkah lebih dulu.")
+
+def _tanya_pelatih(sesi):
+    if sesi.mode != 'coach':
+        return
+    sesi.pesan_coach = coach_ai_mod.komentar_posisi(sesi)
+    sesi.set(sesi.pesan_coach, 'info')
+
+def mainkan(level, warna_kamu='putih', bot=None, coach=None):
     from .ml_cloud import _ml_catat_permainan
     from .review_ui import mainkan_ulasan
     warna_kamu = 'hitam' if warna_kamu == 'hitam' else 'putih'
 
-    def mulai_sesi(pesan=None):
+    def mulai_sesi(awalan=None):
         reset_papan()
-        s = Sesi(level, warna_kamu=warna_kamu)
-        if pesan:
-            s.set(pesan, 'info')
+        s = Sesi(level, warna_kamu=warna_kamu, bot=bot, coach=coach)
+        pesan = _pesan_giliran_awal(s)
+        if awalan:
+            pesan = awalan + pesan
+        s.set(pesan, 'info')
         if warna_kamu == 'hitam':
             giliran_bot(s)
         return s
 
-    if warna_kamu == 'putih':
-        pesan_awal = tr("Your turn (WHITE). Click one of your pieces to see its moves.",
-                        "Giliranmu (PUTIH). Klik bidakmu untuk melihat langkah.")
-    else:
-        pesan_awal = tr("You are BLACK — the WHITE bot moves first.",
-                        "Kamu HITAM — bot PUTIH melangkah lebih dulu.")
-    sesi = mulai_sesi(pesan_awal)
+    sesi = mulai_sesi()
 
     while True:
         if (sesi.selesai and sesi.riwayat
@@ -552,7 +657,7 @@ def mainkan(level, warna_kamu='putih'):
 
         aksi_tombol = cek_tombol(*nilai) if tipe == 'MOUSE' else None
 
-        peta_tombol = {'undo': 'u', 'ulang': 'r', 'tema': 't', 'baru': 'n'}
+        peta_tombol = {'undo': 'u', 'ulang': 'r', 'baru': 'n', 'coach': 'c'}
         if aksi_tombol in peta_tombol:
             tipe, nilai = 'KEY', peta_tombol[aksi_tombol]
         if sesi.tertunda and not ((tipe == 'KEY' and nilai == sesi.tertunda)
@@ -592,21 +697,13 @@ def mainkan(level, warna_kamu='putih'):
                     if sesi.riwayat:
                         sesi.pemenang = _warna_bot(sesi)
                         _ml_catat_permainan(sesi)
-                    pesan = (tr("Game restarted! Your turn (WHITE).",
-                                "Permainan diulang! Giliranmu (PUTIH).") if warna_kamu == 'putih'
-                             else tr("Game restarted! You are BLACK — the WHITE bot moves first.",
-                                     "Permainan diulang! Kamu HITAM — bot PUTIH melangkah lebih dulu."))
-                    sesi = mulai_sesi(pesan)
+                    sesi = mulai_sesi(tr("Game restarted! ", "Permainan diulang! "))
             elif nilai == 'n' and sesi.selesai:
-                pesan = (tr("New game! Your turn (WHITE).",
-                            "Permainan baru! Giliranmu (PUTIH).") if warna_kamu == 'putih'
-                         else tr("New game! You are BLACK — the WHITE bot moves first.",
-                                 "Permainan baru! Kamu HITAM — bot PUTIH melangkah lebih dulu."))
-                sesi = mulai_sesi(pesan)
+                sesi = mulai_sesi(tr("New game! ", "Permainan baru! "))
+            elif nilai == 'c' and sesi.mode == 'coach':
+                _tanya_pelatih(sesi)
             elif nilai == 'u':
                 batalkan_langkah(sesi)
-            elif nilai == 't':
-                PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
             elif nilai == 'ESC':
                 if sesi.terpilih is not None:
                     sesi.terpilih = None
@@ -648,38 +745,48 @@ def mainkan(level, warna_kamu='putih'):
 
 def _baris_info_permainan(sesi):
     if sesi.mode == 'online':
-        l_bot = (f" {fg(TEKS_REDUP)}{tr('Room      ', 'Room      ')}{RESET}{BOLD}{fg(EMAS)}{sesi.kode_room}{RESET}"
+        l_bot = (f" {fg(TEKS_REDUP)}{tr('Room   ', 'Room   ')}{RESET}{BOLD}{fg(EMAS)}{sesi.kode_room}{RESET}"
                  f"{fg(TEKS_REDUP)} · {potong(sesi.nama_lawan, 10)}{RESET}")
         if sesi.selesai:
-            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
+            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
         elif sesi.giliran == sesi.warna_kamu:
-            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{chip_giliran(sesi.warna_kamu == 'putih')}"
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}{chip_giliran(sesi.warna_kamu == 'putih')}"
                          f" {fg(TEKS)}{sesi.warna_kamu.upper()} · {tr('you', 'kamu')}{RESET}")
         else:
             lawan = 'hitam' if sesi.warna_kamu == 'putih' else 'putih'
-            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{chip_giliran(lawan == 'putih')}"
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}{chip_giliran(lawan == 'putih')}"
                          f" {fg(TEKS)}{lawan.upper()} · {tr('opponent', 'lawan')}{RESET}")
     else:
         gaya = getattr(sesi, 'gaya_bot', None) or opening_mod.nama_gaya(sesi.level)
         buka = getattr(sesi, 'pembukaan_bot', None)
         warna_bot = 'putih' if sesi.warna_kamu == 'hitam' else 'hitam'
-        l_bot = (f" {fg(TEKS_REDUP)}Bot       {RESET}{BOLD}{fg(EMAS)}{sesi.nama_level}{RESET}"
-                 f"{fg(TEKS_REDUP)} · {gaya}"
-                 + (f" · {potong(buka, 14)}" if buka else "") + f"{RESET}")
-        if sesi.selesai:
-            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
-        elif sesi.giliran == warna_bot:
-            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}"
-                         f"{chip_giliran(warna_bot == 'putih')}"
-                         f" {fg(TEKS)}{warna_bot.upper()} · bot{RESET}")
+        if sesi.mode == 'coach':
+            label = tr("Coach  ", "Pelatih")
+            nilai = coach_mod.nama_tingkat(getattr(sesi, 'coach', None))
+        elif getattr(sesi, 'bot', None) is not None:
+            label = "Bot    "
+            nilai = f"{sesi.nama_bot} ({getattr(sesi, 'elo_bot', '') or '-'})"
         else:
-            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn      ', 'Giliran   ')}{RESET}"
+            label = "Bot    "
+            nilai = sesi.nama_level
+        l_bot = (f" {fg(TEKS_REDUP)}{label}{RESET}{BOLD}{fg(EMAS)}{nilai}{RESET}"
+                 + (f"{fg(TEKS_REDUP)} · {gaya}{RESET}" if gaya and not getattr(sesi, 'bot', None) else "")
+                 + (f"{fg(TEKS_REDUP)} · {potong(buka, 14)}{RESET}" if buka else ""))
+        if sesi.selesai:
+            l_giliran = f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}{BOLD}{fg(TEKS)}{tr('FINISHED', 'SELESAI')}{RESET}"
+        elif sesi.giliran == warna_bot:
+            peran = tr('coach', 'pelatih') if sesi.mode == 'coach' else 'bot'
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}"
+                         f"{chip_giliran(warna_bot == 'putih')}"
+                         f" {fg(TEKS)}{warna_bot.upper()} · {peran}{RESET}")
+        else:
+            l_giliran = (f" {fg(TEKS_REDUP)}{tr('Turn   ', 'Giliran')}{RESET}"
                          f"{chip_giliran(sesi.warna_kamu == 'putih')}"
                          f" {fg(TEKS)}{sesi.warna_kamu.upper()} · {tr('you', 'kamu')}{RESET}")
     if sesi.mode == 'online' and sesi.batas_menit:
         l_langkah = baris_waktu(sesi)
     else:
-        l_langkah = (f" {fg(TEKS_REDUP)}{tr('Move      ', 'Langkah   ')}{RESET}{BOLD}{fg(TEKS)}"
+        l_langkah = (f" {fg(TEKS_REDUP)}{tr('Move   ', 'Langkah')}{RESET}{BOLD}{fg(TEKS)}"
                      f"{(len(sesi.riwayat) + 1) // 2}{RESET}")
     return l_bot, l_giliran, l_langkah
 
@@ -696,6 +803,11 @@ def bar_pemain(sesi, putih, lebar, kanan=None, nama_lawan=None):
         nama = nama_lawan
     elif sesi.mode == 'online':
         nama = potong(str(sesi.nama_lawan), 12)
+    elif sesi.mode == 'coach':
+        nama = tr("Coach", "Pelatih")
+    elif getattr(sesi, 'bot', None) is not None:
+        elo = getattr(sesi, 'elo_bot', None)
+        nama = f"{sesi.nama_bot} ({elo})" if elo else sesi.nama_bot
     else:
         nama = f"Bot {sesi.nama_level}"
     warna_latar = PANEL_BG2 if aktif else PANEL_BG
@@ -741,10 +853,18 @@ def bangun_header(sesi, kol, sub=None, kanan=None):
         if sesi.mode == 'online':
             sub = tr(f"Online · Room {sesi.kode_room}",
                      f"Online · Room {sesi.kode_room}")
+        elif sesi.mode == 'coach':
+            tingkat = coach_mod.nama_tingkat(getattr(sesi, 'coach', None))
+            sub = tr(f"Coach Mode · {tingkat}",
+                     f"Mode Pelatih · {tingkat}")
         else:
             gaya = getattr(sesi, 'gaya_bot', None) or opening_mod.nama_gaya(sesi.level)
-            sub = tr(f"Bot Match · {sesi.nama_level} · {gaya}",
-                     f"Lawan Bot · {sesi.nama_level} · {gaya}")
+            if getattr(sesi, 'bot', None) is not None:
+                sub = tr(f"Bot Match · {sesi.nama_bot} ({getattr(sesi, 'elo_bot', '')})",
+                         f"Lawan Bot · {sesi.nama_bot} ({getattr(sesi, 'elo_bot', '')})")
+            else:
+                sub = tr(f"Bot Match · {sesi.nama_level} · {gaya}",
+                         f"Lawan Bot · {sesi.nama_level} · {gaya}")
     if kanan is None:
         kanan = (f"{fg(TEKS_REDUP)}{tr('Move ', 'Langkah ')}{BOLD}{fg(TEKS)}"
                  f"{(len(sesi.riwayat) + 1) // 2}{NOBOLD}{RESET}")
@@ -772,18 +892,20 @@ def bangun_status_baris(sesi, lebar, maks=2):
 
 def tombol_aksi(sesi):
     daftar = []
+    lokal = mode_lokal(sesi)
     if sesi.selesai:
         if sesi.riwayat:
             daftar.append((tr("REVIEW", "ULASAN"), 'ulasan', AKSEN))
-        if sesi.mode == 'bot':
+        if lokal:
             daftar.append((tr("PLAY AGAIN", "MAIN LAGI"), 'baru', PANEL_BG2))
         daftar.append(("MENU", 'menu', PANEL_BG2))
     else:
         daftar.append(("MENU", 'menu', PANEL_BG2))
-        if sesi.mode == 'bot':
+        if sesi.mode == 'coach':
+            daftar.append((tr("COACH", "PELATIH"), 'coach', AKSEN))
+        if lokal:
             daftar.append(("UNDO", 'undo', PANEL_BG2))
             daftar.append((tr("RESTART", "ULANG"), 'ulang', PANEL_BG2))
-    daftar.append((tr("THEME", "TEMA"), 'tema', PANEL_BG2))
     return daftar
 
 def teks_petunjuk(sesi):
@@ -808,6 +930,8 @@ def teks_petunjuk(sesi):
         return tr(f"Waiting for {sesi.nama_lawan}'s move...",
                   f"Menunggu langkah {sesi.nama_lawan}...")
     warna = tr("white", "putih") if sesi.warna_kamu == 'putih' else tr("black", "hitam")
+    if sesi.mode == 'coach':
+        return tr("Move, or [C] to ask coach", "Langkah, atau [C] tanya pelatih")
     return tr(f"Tap / click your {warna} pieces, or use arrows + Enter",
               f"Ketuk / klik bidak {warna}mu, atau panah + Enter")
 
@@ -824,22 +948,22 @@ def bangun_panel(sesi, pw, tinggi):
     l_bot, l_giliran, l_langkah = _baris_info_permainan(sesi)
     bisa_ulasan = bool(sesi.selesai and sesi.riwayat)
     if bisa_ulasan:
-        kontrol = ["  ".join([kunci("R", tr("game review", "ulasan permainan"))]),
-                   "  ".join([kunci("N", tr("play again", "main lagi"))] if sesi.mode == 'bot' else []),
-                   kunci("T", tr("theme", "tema")),
+        aksi_atas = [kunci("R", tr("game review", "ulasan permainan"))]
+        if mode_lokal(sesi):
+            aksi_atas.append(kunci("N", tr("play again", "main lagi")))
+        kontrol = ["  ".join(aksi_atas),
                    "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
-        kontrol = [k for k in kontrol if k]
     elif sesi.mode == 'online':
         kontrol = [kunci(tr("Click/Enter", "Klik/Enter"), tr("select & move", "pilih & jalan")),
                    kunci("←↑↓→", tr("move cursor", "gerak kursor")),
-                   kunci("T", tr("theme", "tema")),
                    "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
     else:
-        kontrol = [kunci(tr("Click/Enter", "Klik/Enter"), tr("select & move", "pilih & jalan")),
-                   kunci("←↑↓→", tr("move cursor", "gerak kursor")),
-                   "  ".join([kunci("U", "undo"), kunci("R", tr("restart", "ulang")),
-                              kunci("T", tr("theme", "tema"))]),
-                   "  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))])]
+        baris_aksi = [kunci("U", "undo"), kunci("R", tr("restart", "ulang"))]
+        kontrol = []
+        if sesi.mode == 'coach':
+            kontrol.append(kunci("C", tr("ask coach", "tanya pelatih")))
+        kontrol.append("  ".join(baris_aksi))
+        kontrol.append("  ".join([kunci("M", "menu"), kunci("Q", tr("quit", "keluar"))]))
 
     atas = [baris(), judul(tr("GAME", "PERMAINAN")), baris(l_bot[1:]), baris(l_giliran[1:]),
             baris(l_langkah[1:])]
@@ -893,8 +1017,29 @@ def bangun_frame(sesi, sembunyi=None):
             garis.append(pad + a)
 
     baris_tombol = _susun_tombol(tombol_aksi(sesi), lebar_bawah)
-    sisa = baris_layar - len(garis) - len(baris_tombol) - 1
-    for s in bangun_status_baris(sesi, lebar_bawah, 2 if sisa >= 1 else 1):
+    ruang = baris_layar - len(garis) - len(baris_tombol)
+    ada_pesan = (sesi.mode == 'coach'
+                 and bool(getattr(sesi, 'pesan_coach', None)))
+    maks_status = 2 if ruang >= (6 if ada_pesan else 3) else 1
+    status = bangun_status_baris(sesi, lebar_bawah, maks_status)
+    ruang_status = ruang - len(status)
+    pesan = []
+    if ada_pesan and ruang_status >= 1:
+        if ruang_status >= 4:
+            maks_pesan = 4
+        elif ruang_status >= 3:
+            maks_pesan = 3
+        elif ruang_status >= 2:
+            maks_pesan = 2
+        else:
+            maks_pesan = 1
+        pesan = coach_ui.baris_pesan_pelatih(sesi, lebar_bawah, maks_pesan)
+    if ada_pesan and not pesan and status:
+        pesan = coach_ui.baris_pesan_pelatih(sesi, lebar_bawah, 1)
+        status = status[:max(0, ruang - len(pesan))]
+    for s in status:
+        garis.append(pad + s)
+    for s in pesan:
         garis.append(pad + s)
     for row in baris_tombol:
         y = len(garis) + 1
