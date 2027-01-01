@@ -6,12 +6,12 @@ from .config import VERSI
 from .i18n import tr
 
 from .tui import (
-    AKSEN, AKSEN_GELAP, AKSEN_TERANG, APP_BG, BOLD, NOBOLD, PANEL_BG,
+    AKSEN, AKSEN_GELAP, AKSEN_TERANG, APP_BG, BOLD, EMAS, NOBOLD, PANEL_BG,
     PANEL_BG2, PENGATURAN, RESET, TEKS, TEKS_REDUP, TEMA, _baris_tombol,
     baca_input_event, bangun_header_dasar, bangun_papan, baris_huruf, bungkus_teks,
     campur, cek_tombol, fg, isi_panel, kode_bahasa, layar_sentuh, nama_tema,
-    panjang_terlihat, papan_contoh, pilih_bahasa, pilih_sel, tampilkan_pintasan,
-    tema_aktif, tengah, tulis_frame,
+    panjang_terlihat, papan_contoh, pilih_bahasa, pilih_opsi, pilih_sel,
+    tampilkan_pintasan, tema_aktif, tengah, tulis_frame,
 )
 
 from .update import tampilkan_popup_update
@@ -163,46 +163,30 @@ def tampilkan_splash():
 
 def menu_items():
     return [
-        ("1", "EASY",
-         tr("Casual — offbeat openings and the occasional slip",
-            "Santai — pembuka offbeat & sesekali lengah"), 1),
-        ("2", "MEDIUM",
-         tr("Classic — solid openings and rare blunders",
-            "Klasik — pembuka solid & jarang blunder"), 2),
-        ("3", "HARD",
-         tr("Tactical — sharp openings, aggressive and ML-adaptive",
-            "Taktis — pembuka tajam, agresif & adaptif ML"), 3),
-        ("4", tr("CREATE ROOM", "BUAT ROOM"),
-         tr("Create a 6-digit room — you are WHITE",
-            "Buat room 6 digit — kamu PUTIH"), 'buat_room'),
-        ("5", tr("JOIN ROOM", "MASUK ROOM"),
-         tr("Join with a code — you are BLACK",
-            "Gabung pakai kode — kamu HITAM"), 'masuk_room'),
-        ("T", tr("THEME", "TEMA"), None, 'tema'),
+        ("1", tr("PLAY BOT", "LAWAN BOT"),
+         tr("Pick a named Elo bot", "Pilih bot Elo bernama"), 'main_bot'),
+        ("2", tr("ONLINE 1v1", "ONLINE 1v1"),
+         tr("Create or join a room", "Buat atau gabung room"), 'online'),
+        ("3", tr("PLAY WITH COACH", "BERMAIN DENGAN PELATIH"),
+         tr("Learn and discuss moves", "Belajar sambil bermain"), 'coach'),
         ("Q", tr("QUIT", "KELUAR"),
-         tr("Close the terminal chess app", "Tutup aplikasi catur terminal"), None),
+         tr("Close the terminal app", "Tutup aplikasi"), None),
     ]
 
-URUTAN_MENU = [0, 1, 2, 3, 4, 6]
+URUTAN_MENU = [0, 1, 2, 3]
 
 def detail_menu():
     return {
-        0: (tr("Casual Bot", "Bot Santai"), tr("Play a bot", "Lawan bot"),
-            tr("Offbeat openings and the occasional slip. Great for a warm-up or for new players.",
-               "Pembuka offbeat dan sesekali lengah. Cocok untuk pemanasan atau yang baru belajar.")),
-        1: (tr("Classic Bot", "Bot Klasik"), tr("Play a bot", "Lawan bot"),
-            tr("Solid openings and rare blunders. A balanced opponent for practice.",
-               "Pembuka solid dan jarang blunder. Lawan yang seimbang untuk latihan.")),
-        2: (tr("Tactical Bot", "Bot Taktis"), tr("Play a bot", "Lawan bot"),
-            tr("Sharp openings, aggressive play, and adaptation from the ML model trained on your games.",
-               "Pembuka tajam, bermain agresif, dan beradaptasi dengan model ML dari permainanmu.")),
-        3: (tr("Create Online Room", "Buat Room Online"), tr("Online 1 vs 1", "Online 1 vs 1"),
-            tr("Create a 6-digit room and share the code with a friend. You play WHITE.",
-               "Buat room 6 digit lalu bagikan kodenya ke teman. Kamu bermain PUTIH.")),
-        4: (tr("Join Online Room", "Masuk Room Online"), tr("Online 1 vs 1", "Online 1 vs 1"),
-            tr("Enter the 6-digit code from your friend. You play BLACK.",
-               "Masukkan kode 6 digit dari temanmu. Kamu bermain HITAM.")),
-        6: (tr("Quit", "Keluar"), tr("Application", "Aplikasi"),
+        0: (tr("Play Bot", "Lawan Bot"), tr("Choose your opponent", "Pilih lawanmu"),
+            tr("Browse the bot gallery: every bot has a name, style, and Elo rating. Difficulty follows Elo.",
+               "Telusuri galeri bot: setiap bot punya nama, gaya, dan rating Elo. Tingkat kesulitan mengikuti Elo.")),
+        1: (tr("Online 1 vs 1", "Online 1 vs 1"), tr("Play a friend", "Lawan teman"),
+            tr("Create a 6-digit room or join with a friend's code, then play a real-time game.",
+               "Buat room 6 digit atau gabung dengan kode teman, lalu bermain secara real-time.")),
+        2: (tr("Play with Coach", "Bermain dengan Pelatih"), tr("Learn while you play", "Belajar sambil bermain"),
+            tr("Choose Easy, Balanced, or Challenging. The coach plays, comments on your moves, and shares its opinion on request.",
+               "Pilih Mudah, Setara, atau Menantang. Pelatih bermain, mengomentari langkahmu, dan memberi pendapat saat diminta.")),
+        3: (tr("Quit", "Keluar"), tr("Application", "Aplikasi"),
             tr("Close the terminal chess app.", "Tutup aplikasi catur terminal.")),
     }
 
@@ -235,16 +219,33 @@ def baris_item_menu(idx, aktif, lebar, tinggi):
         rows += [f"     {fg(TEKS_REDUP)}{teks_jalan(desk or '', max(4, lebar - 7))}{RESET}", ""]
     return [isi_panel(r, lebar, latar) for r in rows[:tinggi]]
 
+def _ganti_tema():
+    PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
+
 def aktifkan_item(idx):
     jenis = menu_items()[idx][3]
     if isinstance(jenis, int):
         return jenis
-    if jenis in ('buat_room', 'masuk_room'):
+    if jenis in ('main_bot', 'online', 'coach'):
         return jenis
-    if jenis == 'tema':
-        PENGATURAN['tema'] = (PENGATURAN['tema'] + 1) % len(TEMA)
-        return 'tetap'
     return None
+
+def _konfirmasi_keluar():
+    hasil = pilih_opsi(
+        tr("Quit Catur CLI", "Keluar dari Catur CLI"),
+        tr("Are you sure you want to close the app?",
+           "Yakin ingin menutup aplikasi?"), [
+            ('ya', tr("YES, QUIT", "YA, KELUAR"),
+             tr("Close the app now", "Tutup aplikasi sekarang")),
+            ('tidak', tr("CANCEL", "BATAL"),
+             tr("Stay in the main menu", "Tetap di menu utama")),
+        ], aktif=1)
+    return hasil == 'ya'
+
+def _pilih_item(idx):
+    if menu_items()[idx][3] is None:
+        return None if _konfirmasi_keluar() else 'tetap'
+    return aktifkan_item(idx)
 
 def _bar_bawah_menu(kol, y):
     kiri = f" {fg(TEKS_REDUP)}v{VERSI} · Python CLI{RESET}"
@@ -284,7 +285,7 @@ def bangun_menu_lebar(aktif, kol, baris):
               isi_panel(f"  {BOLD}{fg(AKSEN)}●{NOBOLD}{RESET} {BOLD}{fg(TEKS)}CaturCLI{RESET}", sbw),
               isi_panel("", sbw),
               isi_panel(f"  {BOLD}{fg(TEKS)}{tr('Game Modes', 'Mode Permainan')}{RESET}", sbw),
-              isi_panel(f"  {fg(TEKS_REDUP)}{tr('Play bots • online 1 vs 1', 'Lawan bot • online 1 vs 1')}{RESET}", sbw),
+              isi_panel(f"  {fg(TEKS_REDUP)}{tr('Bot • online • coach', 'Bot • online • pelatih')}{RESET}", sbw),
               isi_panel("", sbw)]
     n = len(URUTAN_MENU)
     ih = max(1, min(3, (ph - len(kepala) - 3) // n))
@@ -293,9 +294,8 @@ def bangun_menu_lebar(aktif, kol, baris):
         y1 = 2 + len(side)
         side += baris_item_menu(idx, aktif, sbw, ih)
         kotak.append((x_side, x_side + sbw - 1, y1, 2 + len(side) - 1, idx))
-    while len(side) < ph - 1:
+    while len(side) < ph:
         side.append(isi_panel("", sbw))
-    side.append(isi_panel(f"  {fg(TEKS_REDUP)}{tr('Theme', 'Tema')}  {fg(TEKS)}{nama_tema()}{RESET}", sbw))
     side = side[:ph]
 
     judul, kategori, desk = detail_menu()[aktif]
@@ -331,10 +331,17 @@ def bangun_menu_lebar(aktif, kol, baris):
         tengah_baris.append(isi_panel("", mw))
     tengah_baris = tengah_baris[:sisa]
 
+    keluar = menu_items()[aktif][3] is None
+    if keluar:
+        label_panjang = tr("▶ Quit (Enter)", "▶ Keluar (Enter)")
+        label_sedang = tr("▶ Quit", "▶ Keluar")
+    else:
+        label_panjang = tr("▶ Start (Enter)", "▶ Mulai (Enter)")
+        label_sedang = tr("▶ Start", "▶ Mulai")
     pilihan_tombol = [
-        [(tr("▶ Start (Enter)", "▶ Mulai (Enter)"), 'm_mulai', AKSEN),
+        [(label_panjang, 'm_mulai', AKSEN),
          (tr(f"Theme: {nama_tema()} (T)", f"Tema: {nama_tema()} (T)"), 'm_tema', PANEL_BG2)],
-        [(tr("▶ Start", "▶ Mulai"), 'm_mulai', AKSEN),
+        [(label_sedang, 'm_mulai', AKSEN),
          (tr(f"Theme: {nama_tema()}", f"Tema: {nama_tema()}"), 'm_tema', PANEL_BG2)],
         [("▶", 'm_mulai', AKSEN), (tr("Theme", "Tema"), 'm_tema', PANEL_BG2)],
     ]
@@ -450,44 +457,48 @@ def tampilkan_menu(cek_update=None):
             elif nilai in ('DOWN', 's'):
                 aktif = URUTAN_MENU[(pos + 1) % len(URUTAN_MENU)]
             elif nilai == 'ENTER':
-                hasil = aktifkan_item(aktif)
+                hasil = _pilih_item(aktif)
                 if hasil != 'tetap':
                     return hasil
-            elif nilai in ('1', '2', '3'):
-                return int(nilai)
-            elif nilai == '4':
-                return 'buat_room'
-            elif nilai == '5':
-                return 'masuk_room'
+            elif nilai == '1':
+                return 'main_bot'
+            elif nilai == '2':
+                return 'online'
+            elif nilai == '3':
+                return 'coach'
             elif nilai == 't':
-                aktifkan_item(5)
+                _ganti_tema()
             elif nilai == 'l':
                 pilih_bahasa()
             elif nilai == '?':
                 tampilkan_pintasan()
-            elif nilai in ('q', 'QUIT'):
+            elif nilai == 'q':
+                if _konfirmasi_keluar():
+                    return None
+            elif nilai == 'QUIT':
                 return None
         elif tipe == 'MOUSE':
             mx, my = nilai
             aksi = cek_tombol(mx, my)
             if aksi == 'm_mulai':
-                hasil = aktifkan_item(aktif)
+                hasil = _pilih_item(aktif)
                 if hasil != 'tetap':
                     return hasil
             elif aksi == 'm_tema':
-                aktifkan_item(5)
+                _ganti_tema()
             elif aksi == 'm_bahasa':
                 pilih_bahasa()
             elif aksi == 'm_bantu':
                 tampilkan_pintasan()
             elif aksi == 'm_keluar':
-                return None
+                if _konfirmasi_keluar():
+                    return None
             else:
                 for xa, xb, ya, yb, idx in kotak:
                     if xa <= mx <= xb and ya <= my <= yb:
                         aktif = idx
                         if layar_sentuh():
-                            hasil = aktifkan_item(idx)
+                            hasil = _pilih_item(idx)
                             if hasil != 'tetap':
                                 return hasil
                         break

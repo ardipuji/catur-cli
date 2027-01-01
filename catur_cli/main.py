@@ -29,6 +29,9 @@ from .ml_cloud import (
 from .online import ambil_room, buat_room_online, mainkan_online, masuk_room_online
 
 from .screens import tampilkan_menu, tampilkan_splash
+from .bot_ui import pilih_bot
+from .coach_ui import pilih_pelatih
+from .online_ui import pilih_mode_online
 
 from .tui import aktifkan_tui, nonaktifkan_tui, pilih_warna
 
@@ -232,12 +235,43 @@ def main():
             if pilihan is None:
                 break
 
-            if pilihan in (1, 2, 3):
+            def pilih_warna_final():
                 warna = pilih_warna()
                 if warna is None:
-                    continue
+                    return None
                 if warna == 'acak':
                     warna = random.choice(('putih', 'hitam'))
+                return warna
+
+            if pilihan == 'main_bot':
+                bot = pilih_bot()
+                if bot is None:
+                    continue
+                warna = pilih_warna_final()
+                if warna is None:
+                    continue
+                hasil = mainkan(0, warna_kamu=warna, bot=bot)
+            elif pilihan == 'coach':
+                pelatih = pilih_pelatih()
+                if pelatih is None:
+                    continue
+                warna = pilih_warna_final()
+                if warna is None:
+                    continue
+                hasil = mainkan(0, warna_kamu=warna, coach=pelatih)
+            elif pilihan == 'online':
+                mode_online = pilih_mode_online()
+                if mode_online is None:
+                    continue
+                if mode_online == 'buat_room':
+                    sesi = buat_room_online()
+                else:
+                    sesi = masuk_room_online()
+                hasil = mainkan_online(sesi) if sesi is not None else 'menu'
+            elif pilihan in (1, 2, 3):
+                warna = pilih_warna_final()
+                if warna is None:
+                    continue
                 hasil = mainkan(pilihan, warna_kamu=warna)
             elif pilihan == 'buat_room':
                 sesi = buat_room_online()
