@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.5.0] - 2027-01-01
+
+### Features
+
+- Redesigned the main menu into three game modes in order: Play Bot, Online 1v1, and Play with Coach, with all labels available in English and Indonesian.
+- Added a bot selection gallery with named bots and Elo ratings; bot strength and playing style scale with Elo. The gallery supports keyboard and mouse-wheel scrolling and shows a scrollbar when not all bots fit.
+- Added an Online 1v1 lobby choice for creating or joining a room before the existing online flow.
+- Added Coach mode with Easy / Balanced / Challenging (Mudah / Setara / Menantang) difficulty, automatic move commentary, and an on-demand `[C]` / Coach button for the coach's opinion and suggestions. Coach feedback appears in a full-width readable strip across layouts.
+- Simplified the interface: the redundant THEME menu row and in-game/review theme buttons were removed (theme stays on the main menu via button or `T`), and game buttons/panels were tidied.
+- The main menu action button changes from Start to Quit when Quit is selected, and quitting via the Quit option, the `Q` shortcut, or the bottom-bar Quit button asks for confirmation first.
+
 ## [2.4.21] - 2026-12-30
 
 ### Features
